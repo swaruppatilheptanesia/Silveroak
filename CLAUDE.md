@@ -2240,6 +2240,31 @@ flag the conflict before changing code.
   prompt `languageInstruction()` + scoring hint + localized `HARD_STOP_GOODBYE`. Non en/hi sessions force
   `turnDetection:'vad'` (LiveKit's cloud turn detector lacks Gujarati). Captions (SR 26) are LiveKit `lk.transcription`
   streams read chunk-by-chunk in `voice_interview_screen.dart` (`utf8.decode(chunk.content)`). [[placeready-ai-interviews]]
+- **PlaceReady coding/SQL tests are WEB-ONLY (SR 17, 2026-10-29, branch `feature/sr17-coding-web`): Flutter web build of
+  the SAME app served by the backend at `/app`, self-hosted Piston compiler behind a runner-agnostic adapter.** A paper
+  (drive stage or practice test) containing `code`/`sql` questions is `web_only` on every student DTO; `startAttempt`
+  takes `{platform}` (android|ios|web, default android → 422 `PR_WEB_ONLY_TEST`, so old app builds are blocked too). The
+  mobile app shows "Available on web only" + "Open on web" (`web_url` = `PR_STUDENT_WEB_URL`). Runner:
+  `placeready/backend/src/shared/code-runner.ts` (catalog python/cpp/c/java/javascript/csharp/go/sql, `getCodeRunner()`
+  null when `PR_CODE_RUNNER_URL` is empty — feature degrades to 503/`review_pending`, never crashes) +
+  `code-runner-piston.ts` (Piston `/api/v2/execute`; a Judge0 adapter would be one sibling file). Question config
+  (`shared/code-config.ts`, mirrored in `frontend/src/lib/codeQuestion.ts`): coding `{languages, starter{lang},
+  test_cases[{input,expected_output,hidden,marks_weight}], time_limit_sec, memory_mb}`, sql `{schema_sql,
+  reference_query, expected_output (computed at save via the runner), show_expected, order_insensitive}`; legacy
+  `{lang, starter, tests:n}` still loads but is NOT gradable (→ review). ⚠ `prepareCorrect` re-validates the config
+  against the STORED type — the Zod refine only runs when the request carries `question_type_key`, so a `PUT` sending
+  just `correct` bypassed it. Student-safe config strips hidden tests/keys (`studentConfig`); `POST …/attempts/:id/run`
+  runs visible tests + custom stdin (per-attempt `PR_CODE_RUN_PER_MIN`); submit claims `in_progress→grading`
+  atomically, grades hidden tests (weighted pass ratio, compile short-circuit, `PR_CODE_GRADE_BUDGET_MS`), stores
+  `PrAnswer.run_results` (⚠ migration `pr_code_run_results`), runner down → `review_pending` + staff
+  `POST /pr/assessments/attempts/:id/regrade-code`. Serving: `app.use('/app', express.static(public/app))` with a custom
+  CSP (`'wasm-unsafe-eval'`/`'unsafe-eval'`, `worker-src blob:`) mounted ABOVE `/api` auth; `npm run web:sync` copies
+  `mobile/build/web` → `backend/public/app` (gitignored). ⚠ Flutter web needs https or localhost
+  (`flutter_secure_storage` + mic refuse plain-http LAN IPs); dev = `flutter run -d chrome --web-port 5800` + CORS. Web
+  proctoring = `app_switch_web.dart` (visibilitychange/blur/focus + beforeunload) via a conditional import in
+  `test_proctor.dart`; editor = `re_editor` (`code_question_editor.dart`) with paste blocking on the controller. The
+  dev Mac has no Docker — point `PR_CODE_RUNNER_URL` at the server's Piston. Piston has NO auth: bind 127.0.0.1 only.
+  [[placeready-coding-web]]
 - File size watch: this `CLAUDE.md` is **~840 lines — WELL past the ~300 split threshold** (Set Instruction 7).
   Next substantial addition: promote domain conventions into `TPOADMIN.md` / `FACULTY.md` / `STUDENT.md` /
   `RECRUITER.md` and keep `CLAUDE.md` as the index. The `[[name]]` links point at memory files under

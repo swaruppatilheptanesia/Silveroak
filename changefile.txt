@@ -5248,3 +5248,88 @@ placeready/mobile/lib/screens/voice_interview_screen.dart
 #   never committed — the transcript/captions still start with the interviewer. VAD model now prewarmed per worker
 #   process (was loaded after the student joined). Restart the agent worker. No migration.
 placeready/agent/src/main.ts
+
+# Enhancement: PlaceReady SR 17 — coding/SQL tests on the web (Flutter web player + multi-language compiler).
+#   Stages/practice tests whose paper has code or sql questions are `web_only`: the mobile app shows "Available on web
+#   only" + "Open on web" (launches the student web app = the same Flutter app built for web, served by the backend at
+#   /app) and the server rejects a start from android/ios (`POST …/attempts {platform}` → 422 PR_WEB_ONLY_TEST; older
+#   app builds send no platform → treated as mobile → blocked). Coding questions now carry a real runner config
+#   (languages ⊂ python/cpp/c/java/javascript/csharp/go, per-language starter, visible + hidden test cases with weights,
+#   time/memory limits); SQL questions carry schema_sql + reference_query (expected output computed at save) run on
+#   SQLite. Code runs through a runner-agnostic adapter (`shared/code-runner.ts`) with a self-hosted Piston backend
+#   (`code-runner-piston.ts`; Piston's public API closed to commercial use 2026-02-15). Students get a syntax-highlighted
+#   editor (re_editor) with language switch, "Run sample tests" (visible tests + custom stdin, per-attempt limit
+#   PR_CODE_RUN_PER_MIN) and paste blocking; hidden tests run at submit (weighted pass ratio, compile error = 0, budget
+#   PR_CODE_GRADE_BUDGET_MS, attempt claimed in_progress→grading atomically). Runner down → answer review_pending, staff
+#   "Re-run grading" (`POST /pr/assessments/attempts/:id/regrade-code`). Web proctoring parity: tab/window switch =
+#   app_switch, right-click/Ctrl+V paste blocked, leave-page prompt. Console: coding/SQL authoring (CodeQuestionFields,
+#   staff `POST /pr/code-run` to fill expected outputs), CSV import/export of test cases, bank `code_count`, drive
+#   "Web only · coding" badge, attempt "Code answers" panel. Placeholder ">8 chars = full marks" grading removed.
+#   Update-only guard: `prepareCorrect` re-validates a code/sql config against the stored question type (an update that
+#   sends only `correct` bypassed the Zod refine).
+# ⚠ MIGRATION REQUIRED: placeready/backend/prisma/schema.prisma — PrAnswer.run_results Json? (additive).
+#   cd placeready/backend && npx prisma migrate dev --name pr_code_run_results   (submit of a coding paper 500s until applied)
+# ⚠ NEW ENV (placeready/backend/.env): PR_CODE_RUNNER_URL (''=disabled, e.g. http://127.0.0.1:2000), PR_CODE_RUNNER_KIND=piston,
+#   PR_CODE_RUNNER_TIMEOUT_MS=30000, PR_CODE_RUN_PER_MIN=20, PR_CODE_GRADE_BUDGET_MS=60000, PR_STUDENT_WEB_URL=https://<host>/app,
+#   CORS_ORIGIN += http://localhost:5800 (flutter run -d chrome dev only). Restart the backend after editing .env.
+# ⚠ PISTON (server, no auth → bind to localhost only):
+#   docker run -d --name piston --privileged --restart unless-stopped -p 127.0.0.1:2000:2000 -v piston_packages:/piston/packages \
+#     -e PISTON_RUN_TIMEOUT=10000 -e PISTON_COMPILE_TIMEOUT=20000 -e PISTON_OUTPUT_MAX_SIZE=65536 \
+#     --tmpfs /piston/jobs:exec,uid=1000,gid=1000,mode=711 ghcr.io/engineer-man/piston
+#   then install runtimes python, gcc, java, node, dotnet, go, sqlite3 (cli/index.js ppman install …) and check GET /api/v2/runtimes.
+# ⚠ FLUTTER: `flutter create --platforms=web .` was run (mobile/web/ added) + `flutter pub get` (re_editor, re_highlight, web).
+#   Build + publish the web app: cd placeready/mobile && flutter build web --release --base-href /app/ --no-web-resources-cdn
+#     --dart-define=API_BASE_URL=/api --dart-define=PR_BASE_URL=/api && cd ../backend && npm run web:sync   (public/app is gitignored).
+#   The web app needs https (or localhost) — flutter_secure_storage + mic are blocked on plain http over a LAN IP.
+# ⚠ SECRET: placeready/backend/.env.example briefly carried the real SARVAM_API_KEY (pushed to main) — it was blanked; rotate the key.
+#   Runner setup is IN THE REPO (no hand configuration on the host): placeready/infra/piston/ — docker-compose.yml (pinned
+#   limits, localhost-bound, amd64 platform pin for Apple Silicon), runtimes.txt (pinned versions), install-runtimes.sh
+#   (idempotent, uses Piston's POST /api/v2/packages). Backend scripts: npm run piston:up | piston:install | piston:logs | piston:down.
+placeready/infra/piston/docker-compose.yml
+placeready/infra/piston/runtimes.txt
+placeready/infra/piston/install-runtimes.sh
+placeready/infra/piston/README.md
+placeready/.gitignore
+placeready/backend/.env.example
+placeready/backend/package.json
+placeready/backend/prisma/schema.prisma
+placeready/backend/src/app.ts
+placeready/backend/src/config/env.ts
+placeready/backend/src/shared/code-runner.ts
+placeready/backend/src/shared/code-runner-piston.ts
+placeready/backend/src/shared/code-config.ts
+placeready/backend/src/shared/utils/sliding-window.ts
+placeready/backend/src/modules/pr-question-banks/question-type-catalog.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.schema.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.service.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.controller.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.routes.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.schema.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.service.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.controller.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.routes.ts
+placeready/backend/src/modules/pr-drives/drive-paper.ts
+placeready/backend/src/modules/pr-drives/pr-drive.service.ts
+placeready/frontend/src/lib/codeQuestion.ts
+placeready/frontend/src/components/pr/CodeQuestionFields.tsx
+placeready/frontend/src/services/placereadyService.ts
+placeready/frontend/src/lib/questionImport.ts
+placeready/frontend/src/pages/content/QuestionBanksTab.tsx
+placeready/frontend/src/pages/content/AssessmentBuilderTab.tsx
+placeready/frontend/src/pages/tpo/DrivesPage.tsx
+placeready/mobile/pubspec.yaml
+placeready/mobile/pubspec.lock
+placeready/mobile/web/ (new Flutter web target)
+placeready/mobile/lib/core/platform_info.dart
+placeready/mobile/lib/core/app_switch_io.dart
+placeready/mobile/lib/core/app_switch_web.dart
+placeready/mobile/lib/core/web_link.dart
+placeready/mobile/lib/core/test_proctor.dart
+placeready/mobile/lib/core/pr_service.dart
+placeready/mobile/lib/mock/assessment_fixtures.dart
+placeready/mobile/lib/widgets/code_question_editor.dart
+placeready/mobile/lib/screens/assessment_common.dart
+placeready/mobile/lib/screens/assessment_player_screen.dart
+placeready/mobile/lib/screens/drive_detail_screen.dart
+placeready/mobile/lib/screens/practice_hub_screen.dart
+placeready/mobile/lib/screens/voice_interview_screen.dart
