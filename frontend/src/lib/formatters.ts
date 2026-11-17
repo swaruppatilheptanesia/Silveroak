@@ -184,6 +184,52 @@ export function formatPercentage(value: number, decimals: number = 1): string {
   return `${value.toFixed(decimals)}%`;
 }
 
+const toMarkNumber = (value: number | string | null | undefined): number | null => {
+  if (value == null || value === '') return null;
+  const n = typeof value === 'string' ? Number(value) : value;
+  return Number.isFinite(n) ? n : null;
+};
+const trimMark = (n: number) => String(Number(n.toFixed(2)));
+
+/**
+ * 10th / 12th mark for display: "88.4%", or `fallback` ("—") when the CRM hasn't published it.
+ * A missing mark is never shown as 0.
+ */
+export function formatMarkPercent(value: number | string | null | undefined, fallback = '—'): string {
+  const n = toMarkNumber(value);
+  return n == null ? fallback : `${trimMark(n)}%`;
+}
+
+/**
+ * Diploma score for display. The CRM sends a diploma result as a CGPA out of 10 (e.g. 7.58) or as a percentage,
+ * in the same field — so a value ≤ 10 renders as "7.58 / 10", anything above as "72.5%".
+ */
+export function formatDiplomaScore(value: number | string | null | undefined, fallback = '—'): string {
+  const n = toMarkNumber(value);
+  if (n == null) return fallback;
+  return n <= 10 ? `${trimMark(n)} / 10` : `${trimMark(n)}%`;
+}
+
+/**
+ * The student's "12th or diploma" slot: a diploma student (no 12th, diploma present) shows "Diploma" with its
+ * score, everyone else "12th". Use wherever a single 12th cell is shown.
+ */
+export function secondaryMark(profile: {
+  twelfth_percentage?: number | string | null;
+  diploma_percentage?: number | string | null;
+} | null | undefined): { label: '12th' | 'Diploma'; display: string } {
+  const twelfth = toMarkNumber(profile?.twelfth_percentage);
+  const diploma = toMarkNumber(profile?.diploma_percentage);
+  if (twelfth == null && diploma != null) return { label: 'Diploma', display: formatDiplomaScore(diploma) };
+  return { label: '12th', display: formatMarkPercent(twelfth) };
+}
+
+/** Plain value for CSV/Excel exports: the number, or '' when missing (never 0). */
+export function markExportValue(value: number | string | null | undefined): number | '' {
+  const n = toMarkNumber(value);
+  return n == null ? '' : Number(n.toFixed(2));
+}
+
 /**
  * Format CGPA.
  * Per project rule: NULL/missing CGPA is treated as zero (default fallback '0.00').

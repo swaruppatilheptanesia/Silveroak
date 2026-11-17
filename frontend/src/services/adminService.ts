@@ -160,7 +160,8 @@ function normalizeAcademicProfile(raw: RawAcademicProfile): AcademicProfile {
   return {
     student_id: raw.student_id,
     cgpa: raw.cgpa ?? 0,
-    tenth_percentage: raw.tenth_percentage ?? 0,
+    // A missing 10th is "not published by the CRM" — keep it empty, never 0.
+    tenth_percentage: raw.tenth_percentage ?? undefined,
     twelfth_percentage: raw.twelfth_percentage ?? undefined,
     diploma_percentage: raw.diploma_percentage ?? undefined,
     backlog_count: raw.backlog_count ?? 0,

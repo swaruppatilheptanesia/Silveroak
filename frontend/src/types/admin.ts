@@ -381,6 +381,11 @@ export interface ApiAdminStudent {
   department: string;
   branch: string | null;
   batch_year: string;
+  /** 10th / 12th-or-diploma boards + passing years from the CRM. */
+  board10?: string | null;
+  passing_year10?: number | null;
+  board12_or_diploma?: string | null;
+  passing_year12_or_diploma?: number | null;
   date_of_birth: string | null;
   profile_photo_url: string | null;
   profile_blocked: boolean;
@@ -602,6 +607,7 @@ export interface ApiAdminSelectionRecord {
   cgpa?: number | null;
   tenth_percentage?: number | null;
   twelfth_percentage?: number | null;
+  diploma_percentage?: number | null;
   backlog_count?: number | null;
   company_name: string;
   role: string;

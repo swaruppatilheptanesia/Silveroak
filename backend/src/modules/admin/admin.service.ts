@@ -1127,7 +1127,7 @@ function selectionStudentFields(student: {
   gender: string | null;
   email: string;
   mobile: string | null;
-  academic_profile: { cgpa: Prisma.Decimal | null; tenth_percentage: Prisma.Decimal | null; twelfth_percentage: Prisma.Decimal | null; backlog_count: number } | null;
+  academic_profile: { cgpa: Prisma.Decimal | null; tenth_percentage: Prisma.Decimal | null; twelfth_percentage: Prisma.Decimal | null; diploma_percentage: Prisma.Decimal | null; backlog_count: number } | null;
 }) {
   return {
     institute: student.institute,
@@ -1140,6 +1140,7 @@ function selectionStudentFields(student: {
     cgpa: decimalToNumber(student.academic_profile?.cgpa),
     tenth_percentage: decimalToNumber(student.academic_profile?.tenth_percentage),
     twelfth_percentage: decimalToNumber(student.academic_profile?.twelfth_percentage),
+    diploma_percentage: decimalToNumber(student.academic_profile?.diploma_percentage),
     backlog_count: student.academic_profile?.backlog_count ?? 0,
   };
 }
@@ -1170,7 +1171,7 @@ export async function getSelectionDatabase(tenantId: string, filters: QuerySelec
             gender: true,
             email: true,
             mobile: true,
-            academic_profile: { select: { cgpa: true, tenth_percentage: true, twelfth_percentage: true, backlog_count: true } },
+            academic_profile: { select: { cgpa: true, tenth_percentage: true, twelfth_percentage: true, diploma_percentage: true, backlog_count: true } },
           },
         },
         company: {
@@ -1208,7 +1209,7 @@ export async function getSelectionDatabase(tenantId: string, filters: QuerySelec
             gender: true,
             email: true,
             mobile: true,
-            academic_profile: { select: { cgpa: true, tenth_percentage: true, twelfth_percentage: true, backlog_count: true } },
+            academic_profile: { select: { cgpa: true, tenth_percentage: true, twelfth_percentage: true, diploma_percentage: true, backlog_count: true } },
           },
         },
         company: {
@@ -1691,6 +1692,11 @@ function mapAdminStudent(student: AdminStudentSource) {
     department: student.department,
     branch: student.branch,
     batch_year: student.batch,
+    // 10th / 12th-or-diploma boards + passing years (CRM) — tell a 12th student from a diploma student.
+    board10: student.board10,
+    passing_year10: student.passing_year10,
+    board12_or_diploma: student.board12_or_diploma,
+    passing_year12_or_diploma: student.passing_year12_or_diploma,
     date_of_birth: student.date_of_birth?.toISOString() ?? null,
     profile_photo_url: student.profile_photo_url,
     linkedin_url: student.linkedin_url,
@@ -1948,6 +1954,7 @@ function matchesEligibilityRule(student: RuleMatchingStudent, rule: EligibilityR
   const cgpa = decimalToNumber(student.academic_profile?.cgpa);
   const tenth = decimalToNumber(student.academic_profile?.tenth_percentage);
   const twelfth = decimalToNumber(student.academic_profile?.twelfth_percentage);
+  const diploma = decimalToNumber(student.academic_profile?.diploma_percentage);
   const backlogCount = student.academic_profile?.backlog_count ?? 0;
 
   if (rule.is_active === false) return false;
@@ -1964,7 +1971,9 @@ function matchesEligibilityRule(student: RuleMatchingStudent, rule: EligibilityR
   if (cgpa == null || cgpa < decimalToNumber(rule.min_cgpa)!) return false;
   if (backlogCount > rule.max_backlogs) return false;
   if (rule.min_tenth != null && (tenth == null || tenth < decimalToNumber(rule.min_tenth)!)) return false;
-  if (rule.min_twelfth != null && (twelfth == null || twelfth < decimalToNumber(rule.min_twelfth)!)) return false;
+  // A diploma student has no 12th (and a diploma score may be a CGPA out of 10), so Min 12th doesn't apply to them.
+  const isDiplomaStudent = twelfth == null && diploma != null;
+  if (rule.min_twelfth != null && !isDiplomaStudent && (twelfth == null || twelfth < decimalToNumber(rule.min_twelfth)!)) return false;
 
   return true;
 }

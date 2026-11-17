@@ -329,17 +329,47 @@ export function crmCgpa(student: CrmStudentDetail): number | null {
   return s.cgpa ?? s.cpi;
 }
 
+/** 10th / 12th / diploma marks + boards and passing years, as stored on the student. */
+export type CrmAcademicMarks = {
+  tenth_percentage: number | null;
+  twelfth_percentage: number | null;
+  diploma_percentage: number | null;
+  board10: string | null;
+  passing_year10: number | null;
+  board12_or_diploma: string | null;
+  passing_year12_or_diploma: number | null;
+};
+
+/**
+ * 10th / 12th / diploma from a CRM detail. The CRM sends ONE "12th or diploma" score + board: it is a diploma
+ * when the board says so, or when the score is ≤ 10 (a diploma CGPA — a 12th percentage is never that low on
+ * the CRM; a ≤ 10 value stored as 12th % would fail every 12th threshold). Diploma scores may be a CGPA (out of
+ * 10) or a percentage; the portal displays both. Used at signup and by scripts/backfill-student-marks-from-crm.ts.
+ */
+export function crmAcademicMarks(student: CrmStudentDetail): CrmAcademicMarks {
+  const board12OrDiploma = cleanString(student.board12OrDiploma);
+  const secondary = positiveScore(student.percentage12OrDiploma);
+  const isDiploma = (board12OrDiploma?.toLowerCase().includes('diploma') ?? false) || (secondary !== null && secondary <= 10);
+  return {
+    tenth_percentage: positiveScore(student.percentage10),
+    twelfth_percentage: isDiploma ? null : secondary,
+    diploma_percentage: isDiploma ? secondary : null,
+    board10: cleanString(student.board10),
+    passing_year10: parseInteger(student.passingYear10),
+    board12_or_diploma: board12OrDiploma,
+    passing_year12_or_diploma: parseInteger(student.passingYear12OrDiploma),
+  };
+}
+
 function buildAcademicSeed(student: CrmStudentDetail): AcademicSeed {
-  const board12OrDiploma = cleanString(student.board12OrDiploma)?.toLowerCase() ?? '';
-  const secondaryPercentage = parseNumber(student.percentage12OrDiploma);
-  const isDiploma = board12OrDiploma.includes('diploma');
+  const marks = crmAcademicMarks(student);
   const duration = deriveCourseDuration(student);
 
   return {
     cgpa: crmCgpa(student) ?? 0,
-    tenth_percentage: parseNumber(student.percentage10),
-    twelfth_percentage: isDiploma ? null : secondaryPercentage,
-    diploma_percentage: isDiploma ? secondaryPercentage : null,
+    tenth_percentage: marks.tenth_percentage,
+    twelfth_percentage: marks.twelfth_percentage,
+    diploma_percentage: marks.diploma_percentage,
     backlog_count: parseInteger(student.totalBacklog) ?? 0,
     active_backlogs: parseInteger(student.currentBacklog) ?? 0,
     semester: parseSemester(student.currentSemester),
@@ -638,10 +668,10 @@ export async function completeStudentSignup(input: CompleteStudentSignupInput) {
         current_semester_cgpa: crmScores(student).cgpa,
         exam_form_status: cleanString(student.examFormStatus),
         overall_attendance_percentage: parseNumber(student.overallAttendancePercentage),
-        board10: cleanString(student.board10),
-        passing_year10: parseInteger(student.passingYear10),
-        board12_or_diploma: cleanString(student.board12OrDiploma),
-        passing_year12_or_diploma: parseInteger(student.passingYear12OrDiploma),
+        board10: crmAcademicMarks(student).board10,
+        passing_year10: crmAcademicMarks(student).passing_year10,
+        board12_or_diploma: crmAcademicMarks(student).board12_or_diploma,
+        passing_year12_or_diploma: crmAcademicMarks(student).passing_year12_or_diploma,
         pass_out_date: cleanString(student.passOutDate),
         residential_address: cleanString(student.currentAddress),
         permanent_address: cleanString(student.permanentAddress),

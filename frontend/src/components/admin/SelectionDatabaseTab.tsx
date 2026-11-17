@@ -140,7 +140,7 @@ export default function SelectionDatabaseTab() {
   const handleExportCSV = () => {
     const headers = [
       'Name', 'Mobile No', 'Gender', 'Email', 'Enrollment No', 'Institute', 'Course', 'Branch', 'Semester',
-      'CPI', '12th %', '10th %', 'Backlogs', 'Academic Year', 'Status', 'Joining Date', 'Company Name', 'Role',
+      'CPI', '12th %', 'Diploma', '10th %', 'Backlogs', 'Academic Year', 'Status', 'Joining Date', 'Company Name', 'Role',
       'Selection Date', 'NOC Status',
     ];
     const rows = filteredRecords.map((record) => [
@@ -155,6 +155,7 @@ export default function SelectionDatabaseTab() {
       record.semester ?? '',
       record.cgpa ?? '',
       record.twelfth_percentage ?? '',
+      record.diploma_percentage ?? '',
       record.tenth_percentage ?? '',
       record.backlog_count ?? 0,
       record.batch,

@@ -63,7 +63,7 @@ export default function FacultyPrograms() {
   const handleExport = () => {
     const headers = [
       'Name', 'Enrollment No', 'Roll No', 'Gender', 'Institute', 'Course', 'Branch', 'Semester', 'Batch',
-      'CGPA', '10th %', '12th %', 'Backlogs', 'Email', 'Mobile', 'Program', 'Status', 'Interested On Date',
+      'CGPA', '10th %', '12th %', 'Diploma', 'Backlogs', 'Email', 'Mobile', 'Program', 'Status', 'Interested On Date',
       'Profile %',
     ];
     const rows = students.map((student) => [
@@ -79,6 +79,7 @@ export default function FacultyPrograms() {
       formatCGPA(student.cgpa, ''),
       student.tenth_percentage ?? '',
       student.twelfth_percentage ?? '',
+      student.diploma_percentage ?? '',
       student.backlog_count ?? '',
       student.email || '',
       student.mobile || '',

@@ -253,6 +253,7 @@ export async function getApplicationsByPosting(tenantId: string, filters: QueryA
                 cgpa: true,
                 tenth_percentage: true,
                 twelfth_percentage: true,
+                diploma_percentage: true,
                 semester: true,
               },
             },

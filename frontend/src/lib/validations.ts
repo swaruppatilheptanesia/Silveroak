@@ -126,9 +126,12 @@ export function calculateEligibility(
     maxAllowed: maxBacklogs,
   };
 
+  // A missing mark is "not published by the CRM", not 0, so it doesn't fail the check. Diploma students have no
+  // 12th — they're judged on 10th only (a diploma score may be a CGPA out of 10, not comparable to a %).
+  const tenth = academicProfile.tenth_percentage;
+  const twelfth = academicProfile.twelfth_percentage;
   const percentageCheck = {
-    passed: academicProfile.tenth_percentage >= minPercentage &&
-      (!academicProfile.twelfth_percentage || academicProfile.twelfth_percentage >= minPercentage),
+    passed: (tenth == null || tenth >= minPercentage) && (twelfth == null || twelfth >= minPercentage),
     tenthValue: academicProfile.tenth_percentage,
     twelfthValue: academicProfile.twelfth_percentage,
     required: minPercentage,

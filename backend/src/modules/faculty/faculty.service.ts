@@ -87,13 +87,15 @@ function calculateEligibilityStatus(student: FacultyStudentSource | DashboardStu
   const academicProfile = student.academic_profile;
   const cgpa = decimalToNumber(academicProfile?.cgpa) ?? 0;
   const backlogCount = academicProfile?.backlog_count ?? 0;
-  const tenthPercentage = decimalToNumber(academicProfile?.tenth_percentage) ?? 0;
+  // A missing mark is "not published by the CRM", not 0 — it doesn't fail the check. Diploma students have no
+  // 12th (null), so they're judged on 10th only.
+  const tenthPercentage = decimalToNumber(academicProfile?.tenth_percentage);
   const twelfthPercentage = decimalToNumber(academicProfile?.twelfth_percentage);
 
   const cgpaPassed = cgpa >= DEFAULT_MIN_CGPA;
   const backlogPassed = backlogCount <= DEFAULT_MAX_BACKLOGS;
   const percentagePassed =
-    tenthPercentage >= DEFAULT_MIN_PERCENTAGE &&
+    (tenthPercentage == null || tenthPercentage >= DEFAULT_MIN_PERCENTAGE) &&
     (twelfthPercentage == null || twelfthPercentage >= DEFAULT_MIN_PERCENTAGE);
 
   const allPassed = cgpaPassed && backlogPassed && percentagePassed;
@@ -563,6 +565,7 @@ function mapProgramStudent(
     cgpa: decimalToNumber(student.academic_profile?.cgpa),
     tenth_percentage: decimalToNumber(student.academic_profile?.tenth_percentage),
     twelfth_percentage: decimalToNumber(student.academic_profile?.twelfth_percentage),
+    diploma_percentage: decimalToNumber(student.academic_profile?.diploma_percentage),
     backlog_count: student.academic_profile?.backlog_count ?? 0,
     email: student.email,
     mobile: student.mobile,

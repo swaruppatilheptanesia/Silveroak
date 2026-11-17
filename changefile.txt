@@ -5282,6 +5282,15 @@ placeready/agent/src/main.ts
 #     --dart-define=API_BASE_URL=/api --dart-define=PR_BASE_URL=/api && cd ../backend && npm run web:sync   (public/app is gitignored).
 #   The web app needs https (or localhost) — flutter_secure_storage + mic are blocked on plain http over a LAN IP.
 # ⚠ SECRET: placeready/backend/.env.example briefly carried the real SARVAM_API_KEY (pushed to main) — it was blanked; rotate the key.
+#   HOSTED RUNNER OPTION (added same day, no Docker needed): PR_CODE_RUNNER_KIND=onlinecompiler + PR_CODE_RUNNER_KEY (SECRET,
+#   .env only) uses onlinecompiler.io (Free plan: 100k runs/month, commercial use allowed, 30 requests/min per ACCOUNT,
+#   2 runs at once, 8 tests per judged request → PR_CODE_RUNNER_BATCH=8; Starter $10/mo = 60/min, 20 tests). New adapter
+#   backend/src/shared/code-runner-onlinecompiler.ts (run-tests for a whole test set in ONE request, run-code-sync for
+#   single runs, 429 retried twice then review_pending). `CodeRunner.runTests?` + shared `runTestCases()` (code-runner.ts)
+#   now drive grading + the student Run endpoint for BOTH engines (Piston falls back to per-test runs with the compile
+#   short-circuit). PR_CODE_RUNNER_COMPILERS='{"python":"python-3.15"}' overrides versioned compiler ids when they roll.
+#   ⚠ Expected outputs of SQL questions are computed by whichever runner is active at save time — switching engines
+#   later can change the sqlite output format; re-save SQL questions after a switch. Piston (self-hosted) stays supported.
 #   Runner setup is IN THE REPO (no hand configuration on the host): placeready/infra/piston/ — docker-compose.yml (pinned
 #   limits, localhost-bound, amd64 platform pin for Apple Silicon), runtimes.txt (pinned versions), install-runtimes.sh
 #   (idempotent, uses Piston's POST /api/v2/packages). Backend scripts: npm run piston:up | piston:install | piston:logs | piston:down.
@@ -5297,6 +5306,7 @@ placeready/backend/src/app.ts
 placeready/backend/src/config/env.ts
 placeready/backend/src/shared/code-runner.ts
 placeready/backend/src/shared/code-runner-piston.ts
+placeready/backend/src/shared/code-runner-onlinecompiler.ts
 placeready/backend/src/shared/code-config.ts
 placeready/backend/src/shared/utils/sliding-window.ts
 placeready/backend/src/modules/pr-question-banks/question-type-catalog.ts
@@ -5333,3 +5343,61 @@ placeready/mobile/lib/screens/assessment_player_screen.dart
 placeready/mobile/lib/screens/drive_detail_screen.dart
 placeready/mobile/lib/screens/practice_hub_screen.dart
 placeready/mobile/lib/screens/voice_interview_screen.dart
+
+# Bugfix: PlaceReady student web app (/app) rendered a BLANK page — the CORS allowlist rejected the backend's OWN
+#   origin. Flutter's bootstrap loads CanvasKit with a module `import()`, and browsers send an `Origin` header on
+#   same-origin module loads (and on non-GET fetches), so `Origin: http://localhost:4100` hit the cors() callback,
+#   was not in CORS_ORIGIN, and got a 500 JSON body instead of canvaskit.js. curl (no Origin) made it look fine.
+#   The same rule would have failed every API call the web app makes in production. cors() is now applied
+#   per-request and also allows an Origin whose host equals the request's Host (same-origin); configured origins
+#   and keyless native/curl requests are unchanged; foreign origins are still rejected. No migration.
+placeready/backend/src/app.ts
+
+# Bugfix: PlaceReady web/mobile player showed "Could not load this assessment." on Start for a paper with a NEW-style
+#   coding question. `_aitemFromJson` (pr_service.dart) still read the legacy `starter` field with `as String?`, but a
+#   coding config's `starter` is a per-language MAP → Dart TypeError while parsing the definition (not an API error, so
+#   the generic message). Now `starter` is only read when it is a String; the map path (`starters`) was already there.
+#   Rebuilt + synced the web app (npm run web:sync). No backend change, no migration.
+placeready/mobile/lib/core/pr_service.dart
+
+# Bugfix: 10th / 12th / Diploma marks — re-sync from the fixed (live) CRM + consistent display everywhere.
+#   The staging CRM (CRM_STUDENT_DETAIL_URL …:44326/api/CRMAPIStudent/GetStudentDetailByEnrollmentNo) still returns a
+#   placeholder for most students (10th 51.34%, "DIPLOMA/LJ UNI", 7.58, 2020/2023); the client confirms the LIVE CRM is
+#   fixed. Marks are copied from the CRM ONLY at signup, so new students get real marks automatically but existing ones
+#   need a one-time re-sync. Shared mapper `crmAcademicMarks()` (auth.service.ts) now drives signup + the script; a 12th
+#   score ≤ 10 is treated as a diploma CGPA even if the board name lacks "diploma"; 0 = not published.
+#   Portal fixes: missing marks show "—" (were "0" / "0%" — admin normalizer coerced a null 10th to 0); diploma shown as
+#   "7.58 / 10" (CGPA) or "72.5%" and labelled "Diploma" (was "Diploma %" / hidden); a diploma student's 12th slot shows
+#   Diploma (Student List, Verification, details dialog, Profile, faculty Department Students) with board · passing year;
+#   Diploma column added to all exports (Student List, Interest Lists, Selection DB, Applications, Faculty Programs) +
+#   diploma added to those payloads; admin student payload now carries board10/passing_year10/board12_or_diploma/
+#   passing_year12_or_diploma. Eligibility: rule form sends null (= Any) instead of 0 and can clear a minimum; diploma
+#   students are not tested on Min 12th; a missing mark no longer fails the default (faculty / list badge) check.
+#   No migration.
+# ⚠ RUN ONCE ON PRODUCTION (backend .env must point at the LIVE CRM):
+#   cd backend && npx tsx scripts/backfill-student-marks-from-crm.ts           # dry-run — review, check no placeholder warning
+#   cd backend && npx tsx scripts/backfill-student-marks-from-crm.ts --apply
+#   PlaceReady boards/years: cd placeready/backend && npx tsx scripts/backfill-student-scores-from-crm.ts [--apply]
+backend/src/modules/auth/auth.service.ts
+backend/src/modules/admin/admin.service.ts
+backend/src/modules/faculty/faculty.service.ts
+backend/src/modules/applications/application.service.ts
+backend/scripts/backfill-student-marks-from-crm.ts
+placeready/backend/scripts/backfill-student-scores-from-crm.ts
+frontend/src/lib/formatters.ts
+frontend/src/lib/validations.ts
+frontend/src/lib/applicationExport.ts
+frontend/src/services/adminService.ts
+frontend/src/types/student.ts
+frontend/src/types/admin.ts
+frontend/src/types/application.ts
+frontend/src/types/faculty.ts
+frontend/src/components/admin/StudentListTab.tsx
+frontend/src/components/admin/VerificationTab.tsx
+frontend/src/components/admin/AdminStudentDetailsDialog.tsx
+frontend/src/components/admin/EligibilityRulesTab.tsx
+frontend/src/components/admin/SelectionDatabaseTab.tsx
+frontend/src/pages/Profile.tsx
+frontend/src/pages/admin/InterestLists.tsx
+frontend/src/pages/faculty/DepartmentStudents.tsx
+frontend/src/pages/faculty/FacultyPrograms.tsx

@@ -201,6 +201,7 @@ export interface ApiApplicationListItem {
       cgpa: number | string | null;
       tenth_percentage: number | string | null;
       twelfth_percentage: number | string | null;
+      diploma_percentage?: number | string | null;
       semester: number | string | null;
     } | null;
   };

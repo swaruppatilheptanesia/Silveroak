@@ -2264,7 +2264,33 @@ flag the conflict before changing code.
   proctoring = `app_switch_web.dart` (visibilitychange/blur/focus + beforeunload) via a conditional import in
   `test_proctor.dart`; editor = `re_editor` (`code_question_editor.dart`) with paste blocking on the controller. The
   dev Mac has no Docker — point `PR_CODE_RUNNER_URL` at the server's Piston. Piston has NO auth: bind 127.0.0.1 only.
+  ⚠ **CORS must allow the backend's OWN origin** (fixed 2026-11-02): Flutter loads CanvasKit via a module `import()`,
+  and browsers send `Origin` on same-origin module loads + non-GET fetches, so a strict allowlist 500s the import and
+  the page is BLANK (curl shows 200 because it sends no Origin). `app.ts` cors() now also passes an Origin whose host ==
+  request Host (`isSameOrigin`). Debug a blank /app with headless Chrome + CDP (`Network.loadingFailed`), not curl.
+  **Hosted alternative (no Docker): `PR_CODE_RUNNER_KIND=onlinecompiler` + `PR_CODE_RUNNER_KEY`** →
+  `code-runner-onlinecompiler.ts` (onlinecompiler.io; Free = 100k runs/mo, commercial OK, but **30 requests/min per
+  account** + 8 tests/request, so a whole test set goes as ONE `run-tests` request via `CodeRunner.runTests?` /
+  `runTestCases()`; Piston takes the per-test fallback). Both engines share the grading code — don't re-add per-test
+  loops in the service. Compiler ids are versioned (`python-3.14`…) → `PR_CODE_RUNNER_COMPILERS` JSON overrides. SQL
+  expected outputs are computed by the active runner at save time, so switching engines may need SQL questions re-saved.
   [[placeready-coding-web]]
+- **10th / 12th / Diploma marks are copied from the CRM ONLY at signup — re-sync existing students with
+  `backend/scripts/backfill-student-marks-from-crm.ts` (dry-run, then `--apply`).** (Added 2026-11-17, NO migration.)
+  ⚠ The **staging** CRM (`:44326`, what local `.env` uses) serves a PLACEHOLDER for most students (10th 51.34%,
+  "DIPLOMA/LJ UNI", 7.58, 2020/2023 — whole 2024 batch) and test junk ("asdsa", "EFGG"); the client says the **live**
+  CRM is fixed. Don't "debug" identical marks locally — it's staging data; the script prints a placeholder WARNING when
+  one value set dominates. Mapping lives in `crmAcademicMarks()` (auth.service.ts) for signup + script: one CRM
+  "12th or diploma" score → diploma when the board contains "diploma" OR the score ≤ 10 (a diploma **CGPA out of 10**,
+  not a %); 0 = not published (null). Display: `formatMarkPercent` / `formatDiplomaScore` ("7.58 / 10" vs "72.5%") /
+  `secondaryMark` (a diploma student's 12th slot shows Diploma) / `markExportValue` in `frontend/src/lib/formatters.ts` —
+  a missing mark is "—", never 0 (`adminService.normalizeAcademicProfile` used to coerce a null 10th to 0). Eligibility:
+  rule minimums are `null` = Any (the form used to save 0, which failed every diploma student), diploma students skip
+  Min 12th (`admin.service.matchesEligibilityRule`), and a missing mark doesn't fail the default check
+  (`faculty.service.calculateEligibilityStatus`, FE `calculateEligibility`). Admin student payload carries
+  `board10/passing_year10/board12_or_diploma/passing_year12_or_diploma`. Dead files `CandidateDetailSheet`,
+  `EligibilityRulesAdmin`, `ExportCandidatesDialog` still have the old logic (unused). PlaceReady stores only the
+  boards/years — its `backfill-student-scores-from-crm.ts` now re-syncs those too.
 - File size watch: this `CLAUDE.md` is **~840 lines — WELL past the ~300 split threshold** (Set Instruction 7).
   Next substantial addition: promote domain conventions into `TPOADMIN.md` / `FACULTY.md` / `STUDENT.md` /
   `RECRUITER.md` and keep `CLAUDE.md` as the index. The `[[name]]` links point at memory files under

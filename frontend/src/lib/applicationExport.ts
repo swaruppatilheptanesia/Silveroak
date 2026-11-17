@@ -94,6 +94,12 @@ export const APPLICATION_EXPORT_FIELDS = [
     getValue: (application) => application.student.academic_profile?.twelfth_percentage ?? '',
   },
   {
+    key: 'diploma_percentage',
+    label: 'Diploma (CGPA or %)',
+    section: 'Student',
+    getValue: (application) => application.student.academic_profile?.diploma_percentage ?? '',
+  },
+  {
     key: 'posting_title',
     label: 'Posting Title',
     section: 'Posting',

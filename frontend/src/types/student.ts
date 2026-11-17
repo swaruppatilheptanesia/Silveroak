@@ -31,7 +31,7 @@ export interface StudentMaster {
 export interface AcademicProfile {
   student_id: string;
   cgpa: number;
-  tenth_percentage: number;
+  tenth_percentage?: number;
   twelfth_percentage?: number;
   diploma_percentage?: number;
   backlog_count: number;
