@@ -13,6 +13,7 @@
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
+import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { AppError, ConflictError } from '../../shared/errors';
 import { crmAcademicFields, crmStudentFields, fetchStudentFromCrm } from '../auth/auth.service';
@@ -313,4 +314,57 @@ export async function markInterruptedRuns(): Promise<void> {
     data: { status: 'failed', finished_at: new Date(), error: 'Interrupted by a server restart' },
   });
   if (count) logger.warn({ count }, 'CRM sync: marked interrupted runs as failed');
+}
+
+// ── Nightly on/off switch (Super Admin → CRM Sync) ──────────────────────────────
+
+const ENABLED_KEY = 'crm_sync.enabled';
+
+export type CrmSyncSetting = {
+  enabled: boolean;
+  /** 'setting' = switched in the portal; 'default' = never switched, CRM_SYNC_ENABLED env default applies. */
+  source: 'setting' | 'default';
+  updated_by_name: string | null;
+  updated_at: string | null;
+};
+
+/** Whether the nightly run is on: the portal switch when it has been set, else the env default. */
+export async function getCrmSyncSetting(): Promise<CrmSyncSetting> {
+  const row = await prisma.appSetting.findUnique({ where: { key: ENABLED_KEY } });
+  if (!row || typeof row.value !== 'boolean') {
+    return { enabled: env.crmSyncEnabled, source: 'default', updated_by_name: null, updated_at: null };
+  }
+  return {
+    enabled: row.value,
+    source: 'setting',
+    updated_by_name: row.updated_by_name,
+    updated_at: row.updated_at.toISOString(),
+  };
+}
+
+/** Turn the nightly run on/off from the portal. Takes effect at the next scheduled time — no restart. */
+export async function setCrmSyncEnabled(enabled: boolean, actor: Actor): Promise<CrmSyncSetting> {
+  await prisma.appSetting.upsert({
+    where: { key: ENABLED_KEY },
+    create: { key: ENABLED_KEY, value: enabled, updated_by: actor.id, updated_by_name: actor.name ?? null },
+    update: { value: enabled, updated_by: actor.id, updated_by_name: actor.name ?? null },
+  });
+  logger.info({ enabled, by: actor.name }, 'Nightly CRM sync switched');
+  if (actor.tenantId) {
+    await prisma.auditLog
+      .create({
+        data: {
+          tenant_id: actor.tenantId,
+          user_id: actor.id,
+          user_name: actor.name ?? undefined,
+          action: enabled ? 'crm_sync_enabled' : 'crm_sync_disabled',
+          module: 'students',
+          target_type: 'app_setting',
+          target_id: ENABLED_KEY,
+          details: `Nightly CRM sync turned ${enabled ? 'on' : 'off'}`,
+        },
+      })
+      .catch((err) => logger.warn({ err }, 'CRM sync: audit log failed'));
+  }
+  return getCrmSyncSetting();
 }

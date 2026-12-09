@@ -383,3 +383,11 @@ export function useRunCrmSync() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.crmSync() }),
   });
 }
+
+export function useUpdateCrmSyncSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => adminService.updateCrmSyncSettings(enabled),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.crmSync() }),
+  });
+}

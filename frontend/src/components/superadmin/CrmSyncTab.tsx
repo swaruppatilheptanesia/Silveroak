@@ -8,9 +8,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ConfirmActionDialog } from '@/components/shared/ConfirmActionDialog';
-import { useCrmSyncStatus, useRunCrmSync } from '@/hooks/use-admin-api';
+import { useCrmSyncStatus, useRunCrmSync, useUpdateCrmSyncSettings } from '@/hooks/use-admin-api';
 import { formatApiErrorMessage } from '@/lib/apiError';
 import { formatDateTime } from '@/lib/formatters';
 import type { ApiCrmSyncRun } from '@/types/admin';
@@ -52,7 +53,9 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
 export default function CrmSyncTab() {
   const { data, isLoading, error } = useCrmSyncStatus();
   const runSync = useRunCrmSync();
+  const updateSettings = useUpdateCrmSyncSettings();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmOffOpen, setConfirmOffOpen] = useState(false);
 
   const run = data?.last_run ?? null;
   const schedule = data?.schedule;
@@ -66,6 +69,22 @@ export default function CrmSyncTab() {
     } catch (err) {
       toast.error(formatApiErrorMessage(err, 'Unable to start the CRM sync.'));
     }
+  };
+
+  const saveEnabled = async (enabled: boolean) => {
+    try {
+      await updateSettings.mutateAsync(enabled);
+      toast.success(enabled ? 'Nightly CRM sync turned on.' : 'Nightly CRM sync turned off.');
+      setConfirmOffOpen(false);
+    } catch (err) {
+      toast.error(formatApiErrorMessage(err, 'Unable to change the nightly sync setting.'));
+    }
+  };
+
+  // Turning ON is safe and immediate; turning OFF stops the nightly refresh, so it asks first.
+  const handleToggle = (checked: boolean) => {
+    if (checked) void saveEnabled(true);
+    else setConfirmOffOpen(true);
   };
 
   if (isLoading) {
@@ -103,20 +122,36 @@ export default function CrmSyncTab() {
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
-            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            {schedule?.enabled ? (
-              <p>
-                Runs automatically every night at{' '}
-                <span className="font-medium">{formatClock(schedule.time.hour, schedule.time.minute)} IST</span>
-                {schedule.next_run_at ? <> · Next run {formatDateTime(schedule.next_run_at)}</> : null}
-              </p>
-            ) : (
-              <p className="text-muted-foreground">
-                The nightly sync is off on this server (it runs automatically on production). You can still run it
-                manually.
-              </p>
-            )}
+          <div className="flex items-start justify-between gap-4 rounded-lg border bg-muted/30 p-3 text-sm">
+            <div className="flex items-start gap-3">
+              <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+              <div className="space-y-1">
+                <p className="font-medium">
+                  Nightly sync{' '}
+                  {schedule ? `at ${formatClock(schedule.time.hour, schedule.time.minute)} IST` : ''}
+                </p>
+                {schedule?.enabled ? (
+                  <p className="text-muted-foreground">
+                    On{schedule.next_run_at ? ` · Next run ${formatDateTime(schedule.next_run_at)}` : ''}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">Off · CRM data is only refreshed when someone presses Run now.</p>
+                )}
+                {schedule?.source === 'setting' && schedule.updated_by_name ? (
+                  <p className="text-xs text-muted-foreground">
+                    Turned {schedule.enabled ? 'on' : 'off'} by {schedule.updated_by_name}
+                    {schedule.updated_at ? ` · ${formatDateTime(schedule.updated_at)}` : ''}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <Switch
+              checked={schedule?.enabled ?? false}
+              onCheckedChange={handleToggle}
+              disabled={updateSettings.isPending}
+              aria-label="Nightly CRM sync"
+              className="mt-0.5 shrink-0"
+            />
           </div>
         </CardContent>
       </Card>
@@ -212,6 +247,17 @@ export default function CrmSyncTab() {
         confirmLabel="Run now"
         isPending={runSync.isPending}
         onConfirm={handleRun}
+      />
+
+      <ConfirmActionDialog
+        open={confirmOffOpen}
+        onOpenChange={setConfirmOffOpen}
+        title="Turn off the nightly CRM sync?"
+        description="Student CRM data (marks, semester, branch, UG/PG/ITI…) will no longer refresh automatically each night. You can still use Run now, and turn it back on any time."
+        confirmLabel="Turn off"
+        confirmVariant="destructive"
+        isPending={updateSettings.isPending}
+        onConfirm={() => saveEnabled(false)}
       />
     </div>
   );

@@ -1788,3 +1788,15 @@ model CrmSyncRun {
   @@index([started_at])
   @@map("crm_sync_runs")
 }
+
+// Global key/value settings changed from the portal (not per tenant). First use: `crm_sync.enabled` — the
+// Super Admin → CRM Sync nightly on/off switch (absent = CRM_SYNC_ENABLED env default).
+model AppSetting {
+  key             String   @id @db.VarChar(100)
+  value           Json
+  updated_by      String?
+  updated_by_name String?  @db.VarChar(200)
+  updated_at      DateTime @updatedAt
+
+  @@map("app_settings")
+}

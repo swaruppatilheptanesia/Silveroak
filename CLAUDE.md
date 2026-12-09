@@ -2310,7 +2310,11 @@ flag the conflict before changing code.
   Sync** tab (`CrmSyncTab.tsx`, `GET /admin/crm-sync`, `POST /admin/crm-sync/run` → 202; `throwIfError(res, 202)`).
   Also fixed `parseDate`: CRM `"2005-10-05T00:00:00"` was read as local midnight → stored a day early in the
   `@db.Date` DOB column on IST servers; calendar dates now parse as UTC midnight. The backfill scripts remain as
-  manual dry-run tools. [[working-preferences]]
+  manual dry-run tools. **On/off switch (2026-12-09, ⚠ migration `app_settings`):** the nightly run is toggled from
+  the CRM Sync tab (`PUT /admin/crm-sync/settings {enabled}`), stored in the new global key/value `AppSetting`
+  (`crm_sync.enabled`; absent = `CRM_SYNC_ENABLED` env default). The timer is ALWAYS armed and reads the switch at
+  fire time (`getCrmSyncSetting`), so toggling needs no restart. Reuse `AppSetting` for other portal-level settings.
+  [[working-preferences]]
 - File size watch: this `CLAUDE.md` is **~840 lines — WELL past the ~300 split threshold** (Set Instruction 7).
   Next substantial addition: promote domain conventions into `TPOADMIN.md` / `FACULTY.md` / `STUDENT.md` /
   `RECRUITER.md` and keep `CLAUDE.md` as the index. The `[[name]]` links point at memory files under

@@ -5674,3 +5674,19 @@ frontend/src/services/adminService.ts
 frontend/src/hooks/use-admin-api.ts
 frontend/src/components/superadmin/CrmSyncTab.tsx
 frontend/src/pages/superadmin/SuperAdminDashboard.tsx
+
+# Enhancement: Super Admin → CRM Sync now has an on/off switch for the nightly sync (no server .env edit or restart
+#   needed). Turning it off asks for confirmation; who switched it and when is shown and audit-logged. The 2 AM timer
+#   always runs and checks the switch at that moment. Never switched = the CRM_SYNC_ENABLED env default (on in
+#   production). Run now works whether the switch is on or off.
+# ⚠ MIGRATION REQUIRED — backend/prisma/schema.prisma: new model AppSetting (table app_settings, global key/value).
+#   Run `npx prisma migrate deploy` (migration 20261209*_app_settings), then restart the backend.
+backend/prisma/schema.prisma
+backend/src/modules/crm-sync/crm-sync.service.ts
+backend/src/modules/crm-sync/crm-sync.scheduler.ts
+backend/src/modules/crm-sync/crm-sync.controller.ts
+backend/src/modules/admin/admin.routes.ts
+frontend/src/types/admin.ts
+frontend/src/services/adminService.ts
+frontend/src/hooks/use-admin-api.ts
+frontend/src/components/superadmin/CrmSyncTab.tsx

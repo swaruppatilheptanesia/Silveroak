@@ -1,12 +1,14 @@
 /**
  * Runs the CRM student sync every night at CRM_SYNC_TIME (IST) — no cron, no extra dependency: a timer
- * armed when the backend starts and re-armed after each run. Off unless CRM_SYNC_ENABLED (default: on in
- * production only). Several instances may arm timers; the sync's own lock lets just one of them run.
+ * armed when the backend starts and re-armed every day. Whether it actually runs is decided AT RUN TIME by the
+ * Super Admin on/off switch (app_settings `crm_sync.enabled`; never switched → CRM_SYNC_ENABLED env default,
+ * on in production only), so flipping the switch needs no restart. Several instances may arm timers; the
+ * sync's own lock lets just one of them run.
  */
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { AppError } from '../../shared/errors';
-import { markInterruptedRuns, startCrmStudentSync } from './crm-sync.service';
+import { getCrmSyncSetting, markInterruptedRuns, startCrmStudentSync } from './crm-sync.service';
 
 export const CRM_SYNC_TIMEZONE = 'Asia/Kolkata';
 const IST_OFFSET_MS = 330 * 60 * 1000; // IST is a fixed UTC+05:30 (no daylight saving)
@@ -32,12 +34,13 @@ export function computeNextRun(time: string, now = Date.now()): Date {
   return new Date(target);
 }
 
-export function getCrmSyncSchedule() {
+export async function getCrmSyncSchedule() {
+  const setting = await getCrmSyncSetting();
   return {
-    enabled: env.crmSyncEnabled,
+    ...setting,
     time: parseTime(env.crmSyncTime),
     timezone: CRM_SYNC_TIMEZONE,
-    next_run_at: env.crmSyncEnabled ? nextRunAt?.toISOString() ?? null : null,
+    next_run_at: setting.enabled ? nextRunAt?.toISOString() ?? null : null,
   };
 }
 
@@ -46,7 +49,11 @@ function arm(): void {
   const delay = nextRunAt.getTime() - Date.now();
   timer = setTimeout(async () => {
     try {
-      await startCrmStudentSync('scheduled');
+      if ((await getCrmSyncSetting()).enabled) {
+        await startCrmStudentSync('scheduled');
+      } else {
+        logger.info('Nightly CRM sync skipped — switched off in Super Admin → CRM Sync');
+      }
     } catch (err) {
       if (err instanceof AppError && err.code === 'CRM_SYNC_ALREADY_RUNNING') {
         logger.info('Nightly CRM sync skipped — another run is in progress');
@@ -57,15 +64,11 @@ function arm(): void {
     arm();
   }, delay);
   timer.unref();
-  logger.info({ nextRunAt: nextRunAt.toISOString() }, 'Nightly CRM sync scheduled');
+  logger.info({ nextRunAt: nextRunAt.toISOString() }, 'Nightly CRM sync timer armed');
 }
 
 export async function startCrmSyncScheduler(): Promise<void> {
   await markInterruptedRuns().catch((err) => logger.error({ err }, 'CRM sync: could not close interrupted runs'));
-  if (!env.crmSyncEnabled) {
-    logger.info('Nightly CRM sync is off (CRM_SYNC_ENABLED)');
-    return;
-  }
   arm();
 }
 

@@ -374,6 +374,12 @@ export const adminService = {
     const res = await apiClient.post<ApiCrmSyncRun>('/admin/crm-sync/run', {});
     return throwIfError(res, 202); // 202 Accepted: the run continues in the background
   },
+
+  /** Turn the nightly CRM sync on/off. Returns the updated schedule. */
+  updateCrmSyncSettings: async (enabled: boolean): Promise<ApiCrmSyncStatus['schedule']> => {
+    const res = await apiClient.put<ApiCrmSyncStatus['schedule']>('/admin/crm-sync/settings', { enabled });
+    return throwIfError(res);
+  },
 };
 
 export { AdminApiError };
