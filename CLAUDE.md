@@ -2314,6 +2314,8 @@ flag the conflict before changing code.
   the CRM Sync tab (`PUT /admin/crm-sync/settings {enabled}`), stored in the new global key/value `AppSetting`
   (`crm_sync.enabled`; absent = `CRM_SYNC_ENABLED` env default). The timer is ALWAYS armed and reads the switch at
   fire time (`getCrmSyncSetting`), so toggling needs no restart. Reuse `AppSetting` for other portal-level settings.
+  Only emails in `CRM_SYNC_TOGGLE_EMAILS` (default `krishnasalvi.web@silveroakuni.ac.in`, must be Super Admin) may
+  flip it — `canToggleCrmSync` → 403 `CRM_SYNC_TOGGLE_NOT_ALLOWED`; status returns `can_toggle` to hide the switch.
   [[working-preferences]]
 - File size watch: this `CLAUDE.md` is **~840 lines — WELL past the ~300 split threshold** (Set Instruction 7).
   Next substantial addition: promote domain conventions into `TPOADMIN.md` / `FACULTY.md` / `STUDENT.md` /

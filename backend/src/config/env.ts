@@ -62,6 +62,12 @@ export const env = {
     ? process.env.CRM_SYNC_ENABLED === 'true'
     : (process.env.NODE_ENV || 'development') === 'production',
   crmSyncTime: process.env.CRM_SYNC_TIME || '02:00',
+  // Who may switch the nightly CRM sync on/off (Super Admin → CRM Sync). Comma-separated emails; must also be
+  // Super Admins. Other Super Admins still see the status and can use Run now.
+  crmSyncToggleEmails: (process.env.CRM_SYNC_TOGGLE_EMAILS || 'krishnasalvi.web@silveroakuni.ac.in')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
   // ZeptoMail transactional email (signup OTP delivery). The token is the full `Zoho-enczapikey …`
   // header value and is a SECRET — set MAIL_ZEPTO_TOKEN in .env only. Empty by default (no real send).
   mailZeptoUrl: process.env.MAIL_ZEPTO_URL || 'https://api.zeptomail.in/v1.1/email',

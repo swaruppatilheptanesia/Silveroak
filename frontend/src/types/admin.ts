@@ -736,6 +736,8 @@ export interface ApiCrmSyncStatus {
     /** Nightly run on/off (the Super Admin switch, or the server default when never switched). */
     enabled: boolean;
     source: 'setting' | 'default';
+    /** Whether the signed-in user may flip the switch (CRM_SYNC_TOGGLE_EMAILS). */
+    can_toggle: boolean;
     updated_by_name: string | null;
     updated_at: string | null;
     time: { hour: number; minute: number };

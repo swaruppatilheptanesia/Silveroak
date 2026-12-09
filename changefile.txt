@@ -5690,3 +5690,14 @@ frontend/src/types/admin.ts
 frontend/src/services/adminService.ts
 frontend/src/hooks/use-admin-api.ts
 frontend/src/components/superadmin/CrmSyncTab.tsx
+
+# Enhancement: Only krishnasalvi.web@silveroakuni.ac.in can switch the nightly CRM sync on/off. Other Super Admins
+#   still see the status, last run and Run now, but no switch (a note says only the designated administrator can
+#   change it); the server also refuses the change (403 CRM_SYNC_TOGGLE_NOT_ALLOWED). The allowed list is
+#   CRM_SYNC_TOGGLE_EMAILS (comma-separated; default = that email; the account must be a Super Admin). No migration.
+backend/src/config/env.ts
+backend/.env.example
+backend/src/modules/crm-sync/crm-sync.service.ts
+backend/src/modules/crm-sync/crm-sync.controller.ts
+frontend/src/types/admin.ts
+frontend/src/components/superadmin/CrmSyncTab.tsx

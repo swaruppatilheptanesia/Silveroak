@@ -320,6 +320,11 @@ export async function markInterruptedRuns(): Promise<void> {
 
 const ENABLED_KEY = 'crm_sync.enabled';
 
+/** Only the configured emails (CRM_SYNC_TOGGLE_EMAILS) may switch the nightly run on/off. */
+export function canToggleCrmSync(email: string | null | undefined): boolean {
+  return Boolean(email) && env.crmSyncToggleEmails.includes(email!.trim().toLowerCase());
+}
+
 export type CrmSyncSetting = {
   enabled: boolean;
   /** 'setting' = switched in the portal; 'default' = never switched, CRM_SYNC_ENABLED env default applies. */
