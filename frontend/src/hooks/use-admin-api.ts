@@ -34,6 +34,7 @@ export const adminKeys = {
   students: (params: AdminStudentQueryParams) => [...adminKeys.studentsBase(), params] as const,
   studentDetail: (id: string) => [...adminKeys.studentsBase(), 'detail', id] as const,
   auditLogs: (params: AuditLogQueryParams) => [...adminKeys.all, 'auditLogs', params] as const,
+  crmSync: () => [...adminKeys.all, 'crmSync'] as const,
   permissions: () => [...adminKeys.all, 'permissions'] as const,
   eligibilityRules: () => [...adminKeys.all, 'eligibility-rules'] as const,
   portfolios: (params: AdminPortfolioQueryParams) => [...adminKeys.all, 'portfolios', params] as const,
@@ -361,5 +362,24 @@ export function useDeleteInterestRegistration() {
   return useMutation({
     mutationFn: (id: string) => adminService.deleteInterestRegistration(id),
     onSuccess: () => invalidateInterestQueries(qc),
+  });
+}
+
+// ── Nightly CRM sync (Super Admin) ─────────────────────
+
+/** Schedule + latest run; polls every 5 s while a run is in progress. */
+export function useCrmSyncStatus() {
+  return useQuery({
+    queryKey: adminKeys.crmSync(),
+    queryFn: () => adminService.getCrmSyncStatus(),
+    refetchInterval: (query) => (query.state.data?.last_run?.status === 'running' ? 5000 : false),
+  });
+}
+
+export function useRunCrmSync() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => adminService.runCrmSync(),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.crmSync() }),
   });
 }

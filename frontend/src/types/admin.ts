@@ -386,6 +386,16 @@ export interface ApiAdminStudent {
   passing_year10?: number | null;
   board12_or_diploma?: string | null;
   passing_year12_or_diploma?: number | null;
+  /** Prior UG / PG / ITI results from the CRM — only some master's students have them. */
+  board_ug?: string | null;
+  passing_year_ug?: number | null;
+  ug_percentage?: number | null;
+  board_pg?: string | null;
+  passing_year_pg?: number | null;
+  pg_percentage?: number | null;
+  board_iti?: string | null;
+  passing_year_iti?: number | null;
+  iti_percentage?: number | null;
   date_of_birth: string | null;
   profile_photo_url: string | null;
   profile_blocked: boolean;
@@ -691,4 +701,42 @@ export interface ApiRecentInterestRegistration {
   interest_type: string;
   status: InterestRegistrationStatus;
   registered_at: string;
+}
+
+// ── Nightly CRM → student sync (Super Admin → CRM Sync) ──
+
+export type CrmSyncRunStatus = 'running' | 'completed' | 'failed';
+
+export interface ApiCrmSyncFailure {
+  enrollment_number: string;
+  name: string;
+  error: string;
+}
+
+export interface ApiCrmSyncRun {
+  id: string;
+  trigger: 'scheduled' | 'manual';
+  triggered_by: string | null;
+  triggered_by_name: string | null;
+  status: CrmSyncRunStatus;
+  started_at: string;
+  finished_at: string | null;
+  total: number;
+  processed: number;
+  updated: number;
+  unchanged: number;
+  not_found: number;
+  failed: number;
+  failures: ApiCrmSyncFailure[];
+  error: string | null;
+}
+
+export interface ApiCrmSyncStatus {
+  schedule: {
+    enabled: boolean;
+    time: { hour: number; minute: number };
+    timezone: string;
+    next_run_at: string | null;
+  };
+  last_run: ApiCrmSyncRun | null;
 }

@@ -2,6 +2,7 @@ import { env, validateEnv } from './config/env';
 import { logger } from './config/logger';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import app from './app';
+import { startCrmSyncScheduler, stopCrmSyncScheduler } from './modules/crm-sync/crm-sync.scheduler';
 
 async function main(): Promise<void> {
   // Validate environment
@@ -17,9 +18,13 @@ async function main(): Promise<void> {
     logger.info(`Health check: http://localhost:${env.port}/api/health`);
   });
 
+  // Nightly CRM → student sync (off unless CRM_SYNC_ENABLED; on by default in production).
+  void startCrmSyncScheduler();
+
   // Graceful shutdown
   const shutdown = async (signal: string) => {
     logger.info(`${signal} received. Starting graceful shutdown...`);
+    stopCrmSyncScheduler();
 
     server.close(async () => {
       logger.info('HTTP server closed');

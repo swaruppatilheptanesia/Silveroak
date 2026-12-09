@@ -67,6 +67,15 @@ type CrmStudentDetail = {
   board12OrDiploma?: string | null;
   passingYear12OrDiploma?: number | string | null;
   percentage12OrDiploma?: number | string | null;
+  boardUG?: string | null;
+  passingYearUG?: number | string | null;
+  ugPercentage?: number | string | null;
+  boardPG?: string | null;
+  passingYearPG?: number | string | null;
+  pgPercentage?: number | string | null;
+  boardITI?: string | null;
+  passingYearITI?: number | string | null;
+  itiPercentage?: number | string | null;
   passOutDate?: string | null;
 };
 
@@ -215,6 +224,11 @@ function parseInteger(value: unknown): number | null {
 function parseDate(value: unknown): Date | null {
   const raw = cleanString(value);
   if (!raw) return null;
+  // The CRM sends calendar dates as "2005-10-05T00:00:00" (no timezone). `new Date()` reads that as local
+  // midnight — on an IST server 18:30 UTC the day before — and a @db.Date column then stores the previous day.
+  // Take the calendar date as UTC midnight so the stored date is the CRM's, on any server timezone.
+  const calendar = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?)?$/.exec(raw);
+  if (calendar) return new Date(Date.UTC(Number(calendar[1]), Number(calendar[2]) - 1, Number(calendar[3])));
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -361,6 +375,102 @@ export function crmAcademicMarks(student: CrmStudentDetail): CrmAcademicMarks {
   };
 }
 
+/** Prior UG / PG / ITI results (board, passing year, score) as stored on the student. */
+export type CrmHigherQualifications = {
+  board_ug: string | null;
+  passing_year_ug: number | null;
+  ug_percentage: number | null;
+  board_pg: string | null;
+  passing_year_pg: number | null;
+  pg_percentage: number | null;
+  board_iti: string | null;
+  passing_year_iti: number | null;
+  iti_percentage: number | null;
+};
+
+/**
+ * UG / PG / ITI results from a CRM detail — sent for master's students (old portal data); most students have
+ * none. null / 0 / '' all mean "not available". Scores may be a percentage or a CGPA out of 10.
+ * Used at signup and by scripts/backfill-student-marks-from-crm.ts.
+ */
+export function crmHigherQualifications(student: CrmStudentDetail): CrmHigherQualifications {
+  return {
+    board_ug: cleanString(student.boardUG),
+    passing_year_ug: positiveScore(parseInteger(student.passingYearUG)),
+    ug_percentage: positiveScore(student.ugPercentage),
+    board_pg: cleanString(student.boardPG),
+    passing_year_pg: positiveScore(parseInteger(student.passingYearPG)),
+    pg_percentage: positiveScore(student.pgPercentage),
+    board_iti: cleanString(student.boardITI),
+    passing_year_iti: positiveScore(parseInteger(student.passingYearITI)),
+    iti_percentage: positiveScore(student.itiPercentage),
+  };
+}
+
+/**
+ * Every CRM-owned column on `Student`, mapped from one CRM detail. Shared by signup and the nightly CRM sync
+ * (modules/crm-sync) so the two can never drift. A value the CRM doesn't have comes back null — the sync then
+ * keeps the stored value. NOT included (never synced): email (login identity), profile_photo_url (student
+ * uploads their own), alternate_phone / linkedin_url (student-entered), and every portal-owned column.
+ */
+export function crmStudentFields(student: CrmStudentDetail, enrollmentNo: string) {
+  const scores = crmScores(student);
+  const marks = crmAcademicMarks(student);
+  return {
+    roll_number: cleanString(student.temporaryEnrolmentNo),
+    full_name: getStudentFullName(student),
+    mobile: cleanString(student.studentMobileNo),
+    date_of_birth: parseDate(student.birthDate),
+    gender: cleanString(student.gender),
+    category: cleanString(student.category),
+    aadhaar_number: cleanString(student.aadhaarNumber),
+    department: cleanString(student.courseShortName) ?? cleanString(student.courseFullName),
+    batch: deriveBatch(enrollmentNo, student),
+    course: cleanString(student.courseFullName) ?? cleanString(student.courseShortName),
+    branch: deriveBranch(student),
+    institute: cleanString(student.instituteName),
+    temporary_enrolment_no: cleanString(student.temporaryEnrolmentNo),
+    parent_name: cleanString(student.parentName),
+    parent_contact_no: cleanString(student.parentContactNo),
+    blood_group: cleanString(student.bloodGroup),
+    program_name: cleanString(student.programName),
+    admission_year: parseInteger(student.admissionYear),
+    current_semester: cleanString(student.currentSemester),
+    current_semester_spi: scores.spi,
+    current_semester_cpi: scores.cpi,
+    current_semester_cgpa: scores.cgpa,
+    exam_form_status: cleanString(student.examFormStatus),
+    overall_attendance_percentage: parseNumber(student.overallAttendancePercentage),
+    board10: marks.board10,
+    passing_year10: marks.passing_year10,
+    board12_or_diploma: marks.board12_or_diploma,
+    passing_year12_or_diploma: marks.passing_year12_or_diploma,
+    ...crmHigherQualifications(student),
+    pass_out_date: cleanString(student.passOutDate),
+    residential_address: cleanString(student.currentAddress),
+    permanent_address: cleanString(student.permanentAddress),
+  };
+}
+
+/**
+ * CRM-owned `AcademicProfile` columns, raw and nullable (no `?? 0` defaults like the signup seed) — for the
+ * nightly sync, where a blank must keep the stored value instead of becoming 0.
+ */
+export function crmAcademicFields(student: CrmStudentDetail) {
+  const marks = crmAcademicMarks(student);
+  return {
+    cgpa: crmCgpa(student),
+    tenth_percentage: marks.tenth_percentage,
+    twelfth_percentage: marks.twelfth_percentage,
+    diploma_percentage: marks.diploma_percentage,
+    backlog_count: parseInteger(student.totalBacklog),
+    active_backlogs: parseInteger(student.currentBacklog),
+    semester: parseSemester(student.currentSemester),
+    year_of_study: parseInteger(student.admissionYear),
+    course_duration: deriveCourseDuration(student),
+  };
+}
+
 function buildAcademicSeed(student: CrmStudentDetail): AcademicSeed {
   const marks = crmAcademicMarks(student);
   const duration = deriveCourseDuration(student);
@@ -417,6 +527,8 @@ export async function fetchStudentFromCrm(enrollmentNo: string): Promise<CrmStud
       headers: {
         'Api-Key': env.crmApiKey,
       },
+      // One hung CRM call must not stall signup or the nightly sync.
+      signal: AbortSignal.timeout(15000),
     });
   } catch (err) {
     logger.error({ err, enrollmentNo }, 'CRM student lookup request failed');
@@ -643,38 +755,10 @@ export async function completeStudentSignup(input: CompleteStudentSignupInput) {
         user_id: user.id,
         tenant_id: session.tenantId,
         enrollment_number: session.enrollmentNo,
-        roll_number: cleanString(student.temporaryEnrolmentNo),
-        full_name: getStudentFullName(student),
-        email,
-        mobile,
-        date_of_birth: parseDate(student.birthDate),
-        gender: cleanString(student.gender),
-        category: cleanString(student.category),
-        aadhaar_number: cleanString(student.aadhaarNumber),
+        ...crmStudentFields(student, session.enrollmentNo),
+        // Signup always stores a department (the nightly sync keeps the existing one when the CRM has none).
         department,
-        batch,
-        course: cleanString(student.courseFullName) ?? cleanString(student.courseShortName),
-        branch: deriveBranch(student),
-        institute: cleanString(student.instituteName),
-        temporary_enrolment_no: cleanString(student.temporaryEnrolmentNo),
-        parent_name: cleanString(student.parentName),
-        parent_contact_no: cleanString(student.parentContactNo),
-        blood_group: cleanString(student.bloodGroup),
-        program_name: cleanString(student.programName),
-        admission_year: parseInteger(student.admissionYear),
-        current_semester: cleanString(student.currentSemester),
-        current_semester_spi: crmScores(student).spi,
-        current_semester_cpi: crmScores(student).cpi,
-        current_semester_cgpa: crmScores(student).cgpa,
-        exam_form_status: cleanString(student.examFormStatus),
-        overall_attendance_percentage: parseNumber(student.overallAttendancePercentage),
-        board10: crmAcademicMarks(student).board10,
-        passing_year10: crmAcademicMarks(student).passing_year10,
-        board12_or_diploma: crmAcademicMarks(student).board12_or_diploma,
-        passing_year12_or_diploma: crmAcademicMarks(student).passing_year12_or_diploma,
-        pass_out_date: cleanString(student.passOutDate),
-        residential_address: cleanString(student.currentAddress),
-        permanent_address: cleanString(student.permanentAddress),
+        email,
         profile_photo_url: cleanString(student.photoUrl),
         profile_completion_percentage: profileCompletion,
         verification_status: 'pending',

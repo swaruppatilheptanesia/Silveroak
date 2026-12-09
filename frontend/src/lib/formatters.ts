@@ -224,6 +224,48 @@ export function secondaryMark(profile: {
   return { label: '12th', display: formatMarkPercent(twelfth) };
 }
 
+/** Prior UG / PG / ITI result fields (CRM), as carried on the student and admin student payloads. */
+export type HigherQualificationSource = {
+  board_ug?: string | null;
+  passing_year_ug?: number | null;
+  ug_percentage?: number | string | null;
+  board_pg?: string | null;
+  passing_year_pg?: number | null;
+  pg_percentage?: number | string | null;
+  board_iti?: string | null;
+  passing_year_iti?: number | null;
+  iti_percentage?: number | string | null;
+};
+
+export type HigherQualification = {
+  label: 'Graduation (UG)' | 'Post Graduation (PG)' | 'ITI';
+  /** Display score: "80%" or "8.2 / 10" (a CGPA), '—' when only board/year are known. */
+  score: string;
+  board: string | null;
+  year: number | null;
+};
+
+/**
+ * The student's UG / PG / ITI results — only the ones the CRM actually has (most students have none, so this
+ * is usually empty). Scores may be a percentage or a CGPA out of 10, so they render like a diploma score.
+ */
+export function higherQualifications(source: HigherQualificationSource | null | undefined): HigherQualification[] {
+  if (!source) return [];
+  const rows: Array<[HigherQualification['label'], string | null | undefined, number | null | undefined, number | string | null | undefined]> = [
+    ['Graduation (UG)', source.board_ug, source.passing_year_ug, source.ug_percentage],
+    ['Post Graduation (PG)', source.board_pg, source.passing_year_pg, source.pg_percentage],
+    ['ITI', source.board_iti, source.passing_year_iti, source.iti_percentage],
+  ];
+  return rows
+    .filter(([, board, year, score]) => Boolean(board?.trim()) || year != null || toMarkNumber(score) != null)
+    .map(([label, board, year, score]) => ({
+      label,
+      score: formatDiplomaScore(score),
+      board: board?.trim() || null,
+      year: year ?? null,
+    }));
+}
+
 /** Plain value for CSV/Excel exports: the number, or '' when missing (never 0). */
 export function markExportValue(value: number | string | null | undefined): number | '' {
   const n = toMarkNumber(value);

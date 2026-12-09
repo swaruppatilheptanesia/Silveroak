@@ -2291,6 +2291,26 @@ flag the conflict before changing code.
   `board10/passing_year10/board12_or_diploma/passing_year12_or_diploma`. Dead files `CandidateDetailSheet`,
   `EligibilityRulesAdmin`, `ExportCandidatesDialog` still have the old logic (unused). PlaceReady stores only the
   boards/years — its `backfill-student-scores-from-crm.ts` now re-syncs those too.
+  **UG / PG / ITI (added 2026-12-09, ⚠ migration):** the CRM also sends `boardUG/passingYearUG/ugPercentage` (+ PG,
+  ITI) for master's students → `Student.board_ug/passing_year_ug/ug_percentage` (+ `_pg`, `_iti`) via
+  `crmHigherQualifications()` (signup + the same marks backfill script). Shown only when present via
+  `higherQualifications()` in `formatters.ts` (TPO popup in `StudentListTab` + student `Profile.tsx`); score renders
+  like a diploma score (≤ 10 = CGPA). Staging CRM sends a "BCA / 2024 / 6" UG placeholder for most students. Not in
+  exports / eligibility / reports.
+- **Nightly CRM → student sync (added 2026-12-09, ⚠ migration `crm_sync_runs`).** `backend/src/modules/crm-sync/`:
+  `crm-sync.scheduler.ts` arms a `setTimeout` (no cron dep) for `CRM_SYNC_TIME` (default `02:00`) in **IST** (fixed
+  +05:30, so a UTC server is fine), started from `server.ts`; `CRM_SYNC_ENABLED` defaults to **on only when
+  `NODE_ENV=production`** (local/dev points at the staging CRM's placeholder data). `crm-sync.service.ts` loops all
+  students (concurrency 3, 2 retries on `CRM_LOOKUP_FAILED` — the CRM throws random HTTP 500s) and writes only CRM-owned
+  columns via the SHARED mappers `crmStudentFields` / `crmAcademicFields` in `auth.service.ts` (signup uses the same
+  mapper — add a new CRM field THERE and both get it) + User.name/phone. **Never synced:** email (login), photo,
+  alternate_phone, linkedin, portal-owned columns. **Blank rule:** a null/empty CRM value keeps the stored one (only the
+  12th/diploma pair is written together). One run at a time across instances (`pg_try_advisory_xact_lock` + "running"
+  row); a run cut off by a restart is closed as failed on boot. Runs live in `crm_sync_runs`; Super Admin → **CRM
+  Sync** tab (`CrmSyncTab.tsx`, `GET /admin/crm-sync`, `POST /admin/crm-sync/run` → 202; `throwIfError(res, 202)`).
+  Also fixed `parseDate`: CRM `"2005-10-05T00:00:00"` was read as local midnight → stored a day early in the
+  `@db.Date` DOB column on IST servers; calendar dates now parse as UTC midnight. The backfill scripts remain as
+  manual dry-run tools. [[working-preferences]]
 - File size watch: this `CLAUDE.md` is **~840 lines — WELL past the ~300 split threshold** (Set Instruction 7).
   Next substantial addition: promote domain conventions into `TPOADMIN.md` / `FACULTY.md` / `STUDENT.md` /
   `RECRUITER.md` and keep `CLAUDE.md` as the index. The `[[name]]` links point at memory files under

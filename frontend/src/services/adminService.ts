@@ -6,6 +6,8 @@ import { apiClient } from './apiClient';
 import { parseApiErrorEnvelope, type ApiErrorDetail } from '@/lib/apiError';
 import type {
   ApiAuditLog,
+  ApiCrmSyncRun,
+  ApiCrmSyncStatus,
   ApiAdminEligibilityRule,
   ApiAdminPortfoliosResponse,
   ApiAdminSelectionDatabaseResponse,
@@ -359,6 +361,18 @@ export const adminService = {
   deleteInterestRegistration: async (id: string): Promise<void> => {
     const res = await apiClient.delete<unknown>(`/admin/interests/registrations/${id}`);
     throwIfError(res);
+  },
+
+  /** Nightly CRM → student sync: schedule + latest run (Super Admin). */
+  getCrmSyncStatus: async (): Promise<ApiCrmSyncStatus> => {
+    const res = await apiClient.get<ApiCrmSyncStatus>('/admin/crm-sync');
+    return throwIfError(res);
+  },
+
+  /** Start a CRM sync now; it runs in the background (409 when one is already running). */
+  runCrmSync: async (): Promise<ApiCrmSyncRun> => {
+    const res = await apiClient.post<ApiCrmSyncRun>('/admin/crm-sync/run', {});
+    return throwIfError(res, 202); // 202 Accepted: the run continues in the background
   },
 };
 

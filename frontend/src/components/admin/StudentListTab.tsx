@@ -44,7 +44,7 @@ import { PostingTypeBadge } from '@/components/ui/status-badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { isProfileIncomplete, calculateEligibility, MIN_PROFILE_COMPLETION } from '@/lib/validations';
 import { VERIFICATION_STATUS_CONFIG } from '@/lib/constants';
-import { formatCGPA, formatDiplomaScore, formatLPA, formatMarkPercent, markExportValue, toDateParam } from '@/lib/formatters';
+import { formatCGPA, formatDiplomaScore, formatLPA, formatMarkPercent, higherQualifications, markExportValue, toDateParam } from '@/lib/formatters';
 import { resolveBackendAssetUrl } from '@/lib/studentModule';
 import { useAdminStudents } from '@/hooks/use-admin-api';
 import { usePostingTypeOptions } from '@/hooks/use-posting-type-options';
@@ -837,6 +837,13 @@ export default function StudentListTab() {
                       <MarkSource board={selectedStudent.board12_or_diploma} year={selectedStudent.passing_year12_or_diploma} />
                     </div>
                   )}
+                  {higherQualifications(selectedStudent).map((item) => (
+                    <div key={item.label}>
+                      <p className="text-sm text-muted-foreground">{item.label}</p>
+                      <p className="font-medium">{item.score}</p>
+                      <MarkSource board={item.board} year={item.year} />
+                    </div>
+                  ))}
                   <div>
                     <p className="text-sm text-muted-foreground">Backlogs</p>
                     <p className="font-medium">{selectedStudent.academicProfile.backlog_count}</p>

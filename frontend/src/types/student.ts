@@ -196,6 +196,16 @@ export interface ApiStudentPersonal {
   passing_year10: number | null;
   board12_or_diploma: string | null;
   passing_year12_or_diploma: number | null;
+  /** Prior UG / PG / ITI results from the CRM — only some master's students have them. */
+  board_ug?: string | null;
+  passing_year_ug?: number | null;
+  ug_percentage?: number | string | null;
+  board_pg?: string | null;
+  passing_year_pg?: number | null;
+  pg_percentage?: number | string | null;
+  board_iti?: string | null;
+  passing_year_iti?: number | null;
+  iti_percentage?: number | string | null;
   linkedin_url: string | null;
   alternate_phone: string | null;
   profile_photo_url: string | null;

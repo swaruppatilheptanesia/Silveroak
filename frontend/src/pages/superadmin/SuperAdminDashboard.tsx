@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Users, Shield, ScrollText } from 'lucide-react';
+import { Users, Shield, ScrollText, RefreshCw } from 'lucide-react';
 import UserManagementTab from '@/components/superadmin/UserManagementTab';
 import RolesPermissionsTab from '@/components/superadmin/RolesPermissionsTab';
 import AuditLogTab from '@/components/superadmin/AuditLogTab';
+import CrmSyncTab from '@/components/superadmin/CrmSyncTab';
 
 export default function SuperAdminDashboard() {
   const [activeTab, setActiveTab] = useState('users');
@@ -18,7 +19,7 @@ export default function SuperAdminDashboard() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3 max-w-md">
+          <TabsList className="grid w-full grid-cols-4 max-w-xl">
             <TabsTrigger value="users" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
               <span className="hidden sm:inline">Users</span>
@@ -31,6 +32,10 @@ export default function SuperAdminDashboard() {
               <ScrollText className="h-4 w-4" />
               <span className="hidden sm:inline">Audit Log</span>
             </TabsTrigger>
+            <TabsTrigger value="crm-sync" className="flex items-center gap-2">
+              <RefreshCw className="h-4 w-4" />
+              <span className="hidden sm:inline">CRM Sync</span>
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="users" className="mt-6">
@@ -41,6 +46,9 @@ export default function SuperAdminDashboard() {
           </TabsContent>
           <TabsContent value="audit" className="mt-6">
             <AuditLogTab />
+          </TabsContent>
+          <TabsContent value="crm-sync" className="mt-6">
+            <CrmSyncTab />
           </TabsContent>
         </Tabs>
       </div>
