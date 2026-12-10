@@ -10,7 +10,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAdminStudentDetail } from '@/hooks/use-admin-api';
-import { formatCGPA, formatLPA } from '@/lib/formatters';
+import { formatCGPA, formatDiplomaScore, formatLPA, formatMarkPercent } from '@/lib/formatters';
 import { resolveBackendAssetUrl } from '@/lib/studentModule';
 import type { ApiAdminStudent } from '@/types/admin';
 import { StudentProfileBlockSection } from '@/components/admin/StudentProfileBlockSection';
@@ -311,9 +311,14 @@ function StudentDetailsContent({
         <ExpandableCard title="Academic Details">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <DetailItem label="CGPA" value={formatCGPA(student.academicProfile.cgpa)} />
-            <DetailItem label="10th %" value={student.academicProfile.tenth_percentage} />
-            <DetailItem label="12th %" value={student.academicProfile.twelfth_percentage} />
-            <DetailItem label="Diploma %" value={student.academicProfile.diploma_percentage} />
+            <DetailItem label="10th" value={formatMarkPercent(student.academicProfile.tenth_percentage)} />
+            <DetailItem label="12th" value={formatMarkPercent(student.academicProfile.twelfth_percentage)} />
+            <DetailItem label="Diploma" value={formatDiplomaScore(student.academicProfile.diploma_percentage)} />
+            <DetailItem label="10th Board" value={[student.board10, student.passing_year10].filter(Boolean).join(' · ') || null} />
+            <DetailItem
+              label="12th / Diploma Board"
+              value={[student.board12_or_diploma, student.passing_year12_or_diploma].filter(Boolean).join(' · ') || null}
+            />
             <DetailItem label="Backlogs" value={student.academicProfile.backlog_count} />
             <DetailItem label="Semester" value={student.academicProfile.semester} />
             <DetailItem label="Year" value={student.academicProfile.year} />

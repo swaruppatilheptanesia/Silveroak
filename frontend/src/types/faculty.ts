@@ -183,6 +183,7 @@ export interface FacultyProgramStudent {
   cgpa: number | null;
   tenth_percentage: number | null;
   twelfth_percentage: number | null;
+  diploma_percentage?: number | null;
   backlog_count: number;
   email: string;
   mobile: string | null;

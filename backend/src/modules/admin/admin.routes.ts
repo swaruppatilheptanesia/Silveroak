@@ -4,6 +4,7 @@ import { validate } from '../../middleware/validate';
 import { requirePermission } from '../../middleware/permission';
 import { requireRole } from '../../middleware/role';
 import { adminNocTemplateRouter } from '../noc-templates/noc-template.routes';
+import * as crmSync from '../crm-sync/crm-sync.controller';
 import {
   bulkVerifyStudentsSchema,
   createEligibilityRuleSchema,
@@ -140,6 +141,11 @@ router.post(
 
 // Audit logs
 router.get('/audit-logs', requirePermission('audit_logs', 'view'), validate(queryAuditLogsSchema, 'query'), ctrl.getAuditLogs);
+
+// Nightly CRM → student sync: status + manual run (Super Admin → CRM Sync tab)
+router.get('/crm-sync', requireRole('super_admin'), crmSync.getStatus);
+router.post('/crm-sync/run', requireRole('super_admin'), crmSync.runNow);
+router.put('/crm-sync/settings', requireRole('super_admin'), validate(crmSync.updateCrmSyncSettingsSchema), crmSync.updateSettings);
 
 // Permissions
 router.get('/permissions', requireRole('super_admin'), ctrl.getPermissions);

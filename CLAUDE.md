@@ -2240,6 +2240,83 @@ flag the conflict before changing code.
   prompt `languageInstruction()` + scoring hint + localized `HARD_STOP_GOODBYE`. Non en/hi sessions force
   `turnDetection:'vad'` (LiveKit's cloud turn detector lacks Gujarati). Captions (SR 26) are LiveKit `lk.transcription`
   streams read chunk-by-chunk in `voice_interview_screen.dart` (`utf8.decode(chunk.content)`). [[placeready-ai-interviews]]
+- **PlaceReady coding/SQL tests are WEB-ONLY (SR 17, 2026-10-29, branch `feature/sr17-coding-web`): Flutter web build of
+  the SAME app served by the backend at `/app`, self-hosted Piston compiler behind a runner-agnostic adapter.** A paper
+  (drive stage or practice test) containing `code`/`sql` questions is `web_only` on every student DTO; `startAttempt`
+  takes `{platform}` (android|ios|web, default android → 422 `PR_WEB_ONLY_TEST`, so old app builds are blocked too). The
+  mobile app shows "Available on web only" + "Open on web" (`web_url` = `PR_STUDENT_WEB_URL`). Runner:
+  `placeready/backend/src/shared/code-runner.ts` (catalog python/cpp/c/java/javascript/csharp/go/sql, `getCodeRunner()`
+  null when `PR_CODE_RUNNER_URL` is empty — feature degrades to 503/`review_pending`, never crashes) +
+  `code-runner-piston.ts` (Piston `/api/v2/execute`; a Judge0 adapter would be one sibling file). Question config
+  (`shared/code-config.ts`, mirrored in `frontend/src/lib/codeQuestion.ts`): coding `{languages, starter{lang},
+  test_cases[{input,expected_output,hidden,marks_weight}], time_limit_sec, memory_mb}`, sql `{schema_sql,
+  reference_query, expected_output (computed at save via the runner), show_expected, order_insensitive}`; legacy
+  `{lang, starter, tests:n}` still loads but is NOT gradable (→ review). ⚠ `prepareCorrect` re-validates the config
+  against the STORED type — the Zod refine only runs when the request carries `question_type_key`, so a `PUT` sending
+  just `correct` bypassed it. Student-safe config strips hidden tests/keys (`studentConfig`); `POST …/attempts/:id/run`
+  runs visible tests + custom stdin (per-attempt `PR_CODE_RUN_PER_MIN`); submit claims `in_progress→grading`
+  atomically, grades hidden tests (weighted pass ratio, compile short-circuit, `PR_CODE_GRADE_BUDGET_MS`), stores
+  `PrAnswer.run_results` (⚠ migration `pr_code_run_results`), runner down → `review_pending` + staff
+  `POST /pr/assessments/attempts/:id/regrade-code`. Serving: `app.use('/app', express.static(public/app))` with a custom
+  CSP (`'wasm-unsafe-eval'`/`'unsafe-eval'`, `worker-src blob:`) mounted ABOVE `/api` auth; `npm run web:sync` copies
+  `mobile/build/web` → `backend/public/app` (gitignored). ⚠ Flutter web needs https or localhost
+  (`flutter_secure_storage` + mic refuse plain-http LAN IPs); dev = `flutter run -d chrome --web-port 5800` + CORS. Web
+  proctoring = `app_switch_web.dart` (visibilitychange/blur/focus + beforeunload) via a conditional import in
+  `test_proctor.dart`; editor = `re_editor` (`code_question_editor.dart`) with paste blocking on the controller. The
+  dev Mac has no Docker — point `PR_CODE_RUNNER_URL` at the server's Piston. Piston has NO auth: bind 127.0.0.1 only.
+  ⚠ **CORS must allow the backend's OWN origin** (fixed 2026-11-02): Flutter loads CanvasKit via a module `import()`,
+  and browsers send `Origin` on same-origin module loads + non-GET fetches, so a strict allowlist 500s the import and
+  the page is BLANK (curl shows 200 because it sends no Origin). `app.ts` cors() now also passes an Origin whose host ==
+  request Host (`isSameOrigin`). Debug a blank /app with headless Chrome + CDP (`Network.loadingFailed`), not curl.
+  **Hosted alternative (no Docker): `PR_CODE_RUNNER_KIND=onlinecompiler` + `PR_CODE_RUNNER_KEY`** →
+  `code-runner-onlinecompiler.ts` (onlinecompiler.io; Free = 100k runs/mo, commercial OK, but **30 requests/min per
+  account** + 8 tests/request, so a whole test set goes as ONE `run-tests` request via `CodeRunner.runTests?` /
+  `runTestCases()`; Piston takes the per-test fallback). Both engines share the grading code — don't re-add per-test
+  loops in the service. Compiler ids are versioned (`python-3.14`…) → `PR_CODE_RUNNER_COMPILERS` JSON overrides. SQL
+  expected outputs are computed by the active runner at save time, so switching engines may need SQL questions re-saved.
+  [[placeready-coding-web]]
+- **10th / 12th / Diploma marks are copied from the CRM ONLY at signup — re-sync existing students with
+  `backend/scripts/backfill-student-marks-from-crm.ts` (dry-run, then `--apply`).** (Added 2026-11-17, NO migration.)
+  ⚠ The **staging** CRM (`:44326`, what local `.env` uses) serves a PLACEHOLDER for most students (10th 51.34%,
+  "DIPLOMA/LJ UNI", 7.58, 2020/2023 — whole 2024 batch) and test junk ("asdsa", "EFGG"); the client says the **live**
+  CRM is fixed. Don't "debug" identical marks locally — it's staging data; the script prints a placeholder WARNING when
+  one value set dominates. Mapping lives in `crmAcademicMarks()` (auth.service.ts) for signup + script: one CRM
+  "12th or diploma" score → diploma when the board contains "diploma" OR the score ≤ 10 (a diploma **CGPA out of 10**,
+  not a %); 0 = not published (null). Display: `formatMarkPercent` / `formatDiplomaScore` ("7.58 / 10" vs "72.5%") /
+  `secondaryMark` (a diploma student's 12th slot shows Diploma) / `markExportValue` in `frontend/src/lib/formatters.ts` —
+  a missing mark is "—", never 0 (`adminService.normalizeAcademicProfile` used to coerce a null 10th to 0). Eligibility:
+  rule minimums are `null` = Any (the form used to save 0, which failed every diploma student), diploma students skip
+  Min 12th (`admin.service.matchesEligibilityRule`), and a missing mark doesn't fail the default check
+  (`faculty.service.calculateEligibilityStatus`, FE `calculateEligibility`). Admin student payload carries
+  `board10/passing_year10/board12_or_diploma/passing_year12_or_diploma`. Dead files `CandidateDetailSheet`,
+  `EligibilityRulesAdmin`, `ExportCandidatesDialog` still have the old logic (unused). PlaceReady stores only the
+  boards/years — its `backfill-student-scores-from-crm.ts` now re-syncs those too.
+  **UG / PG / ITI (added 2026-12-09, ⚠ migration):** the CRM also sends `boardUG/passingYearUG/ugPercentage` (+ PG,
+  ITI) for master's students → `Student.board_ug/passing_year_ug/ug_percentage` (+ `_pg`, `_iti`) via
+  `crmHigherQualifications()` (signup + the same marks backfill script). Shown only when present via
+  `higherQualifications()` in `formatters.ts` (TPO popup in `StudentListTab` + student `Profile.tsx`); score renders
+  like a diploma score (≤ 10 = CGPA). Staging CRM sends a "BCA / 2024 / 6" UG placeholder for most students. Not in
+  exports / eligibility / reports.
+- **Nightly CRM → student sync (added 2026-12-09, ⚠ migration `crm_sync_runs`).** `backend/src/modules/crm-sync/`:
+  `crm-sync.scheduler.ts` arms a `setTimeout` (no cron dep) for `CRM_SYNC_TIME` (default `02:00`) in **IST** (fixed
+  +05:30, so a UTC server is fine), started from `server.ts`; `CRM_SYNC_ENABLED` defaults to **on only when
+  `NODE_ENV=production`** (local/dev points at the staging CRM's placeholder data). `crm-sync.service.ts` loops all
+  students (concurrency 3, 2 retries on `CRM_LOOKUP_FAILED` — the CRM throws random HTTP 500s) and writes only CRM-owned
+  columns via the SHARED mappers `crmStudentFields` / `crmAcademicFields` in `auth.service.ts` (signup uses the same
+  mapper — add a new CRM field THERE and both get it) + User.name/phone. **Never synced:** email (login), photo,
+  alternate_phone, linkedin, portal-owned columns. **Blank rule:** a null/empty CRM value keeps the stored one (only the
+  12th/diploma pair is written together). One run at a time across instances (`pg_try_advisory_xact_lock` + "running"
+  row); a run cut off by a restart is closed as failed on boot. Runs live in `crm_sync_runs`; Super Admin → **CRM
+  Sync** tab (`CrmSyncTab.tsx`, `GET /admin/crm-sync`, `POST /admin/crm-sync/run` → 202; `throwIfError(res, 202)`).
+  Also fixed `parseDate`: CRM `"2005-10-05T00:00:00"` was read as local midnight → stored a day early in the
+  `@db.Date` DOB column on IST servers; calendar dates now parse as UTC midnight. The backfill scripts remain as
+  manual dry-run tools. **On/off switch (2026-12-09, ⚠ migration `app_settings`):** the nightly run is toggled from
+  the CRM Sync tab (`PUT /admin/crm-sync/settings {enabled}`), stored in the new global key/value `AppSetting`
+  (`crm_sync.enabled`; absent = `CRM_SYNC_ENABLED` env default). The timer is ALWAYS armed and reads the switch at
+  fire time (`getCrmSyncSetting`), so toggling needs no restart. Reuse `AppSetting` for other portal-level settings.
+  Only emails in `CRM_SYNC_TOGGLE_EMAILS` (default `krishnasalvi.web@silveroakuni.ac.in`, must be Super Admin) may
+  flip it — `canToggleCrmSync` → 403 `CRM_SYNC_TOGGLE_NOT_ALLOWED`; status returns `can_toggle` to hide the switch.
+  [[working-preferences]]
 - File size watch: this `CLAUDE.md` is **~840 lines — WELL past the ~300 split threshold** (Set Instruction 7).
   Next substantial addition: promote domain conventions into `TPOADMIN.md` / `FACULTY.md` / `STUDENT.md` /
   `RECRUITER.md` and keep `CLAUDE.md` as the index. The `[[name]]` links point at memory files under

@@ -43,7 +43,7 @@ import {
 } from '@/hooks/use-faculty-api';
 import { facultyService } from '@/services/facultyService';
 import { formatApiErrorMessage } from '@/lib/apiError';
-import { formatCGPA, formatDate, getInitials, toDateParam } from '@/lib/formatters';
+import { formatCGPA, formatDate, formatMarkPercent, getInitials, secondaryMark, toDateParam } from '@/lib/formatters';
 import { downloadCsvTable, downloadExcelTable } from '@/lib/spreadsheetExport';
 import type { FacultyEligibilityStatus, FacultyStudentListItem } from '@/types/faculty';
 
@@ -455,6 +455,23 @@ export default function DepartmentStudents() {
                     <CardContent className="pt-4">
                       <span className="text-sm text-muted-foreground">Profile</span>
                       <p className="text-2xl font-bold mt-1">{selectedStudent.profileCompletion}%</p>
+                    </CardContent>
+                  </Card>
+                  {/* 10th + 12th-or-diploma (CRM). Only on the detail payload — "—" until it loads. */}
+                  <Card>
+                    <CardContent className="pt-4">
+                      <span className="text-sm text-muted-foreground">10th</span>
+                      <p className="text-2xl font-bold mt-1">
+                        {formatMarkPercent(detailQuery.data?.academicProfile?.tenth_percentage)}
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-4">
+                      <span className="text-sm text-muted-foreground">
+                        {secondaryMark(detailQuery.data?.academicProfile).label}
+                      </span>
+                      <p className="text-2xl font-bold mt-1">{secondaryMark(detailQuery.data?.academicProfile).display}</p>
                     </CardContent>
                   </Card>
                 </div>

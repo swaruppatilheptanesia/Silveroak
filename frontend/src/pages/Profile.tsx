@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { formatApiErrorMessage } from '@/lib/apiError';
@@ -66,7 +66,7 @@ import {
 } from '@/hooks/use-student-api';
 import { StudentEmploymentTab } from '@/components/employment/StudentEmploymentTab';
 import { useMasterValues } from '@/hooks/use-master-api';
-import { formatCGPA, formatDate, formatLPA, formatPhoneNumber, getInitials } from '@/lib/formatters';
+import { formatCGPA, formatDate, formatDiplomaScore, formatLPA, formatMarkPercent, formatPhoneNumber, getInitials, higherQualifications } from '@/lib/formatters';
 import { appendMasterValueToCsv, removeMasterValueFromCsv } from '@/lib/masterModule';
 import {
   formatCommaSeparatedList,
@@ -954,63 +954,10 @@ export default function Profile() {
                     }
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="tenth_percentage">10th Percentage</Label>
-                  <Input
-                    id="tenth_percentage"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                    value={academicForm.tenth_percentage}
-                    readOnly
-                    className="bg-muted/40"
-                    onChange={(event) =>
-                      setAcademicForm((current) => ({
-                        ...current,
-                        tenth_percentage: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="twelfth_percentage">12th Percentage</Label>
-                  <Input
-                    id="twelfth_percentage"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                    value={academicForm.twelfth_percentage}
-                    readOnly
-                    className="bg-muted/40"
-                    onChange={(event) =>
-                      setAcademicForm((current) => ({
-                        ...current,
-                        twelfth_percentage: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="diploma_percentage">Diploma Percentage</Label>
-                  <Input
-                    id="diploma_percentage"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                    value={academicForm.diploma_percentage}
-                    readOnly
-                    className="bg-muted/40"
-                    onChange={(event) =>
-                      setAcademicForm((current) => ({
-                        ...current,
-                        diploma_percentage: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
+                {/* Marks come from the CRM (read-only). A diploma result may be a CGPA out of 10 or a %. */}
+                <ReadonlyField label="10th" value={formatMarkPercent(academicForm.tenth_percentage, 'Not available')} />
+                <ReadonlyField label="12th" value={formatMarkPercent(academicForm.twelfth_percentage, 'Not available')} />
+                <ReadonlyField label="Diploma" value={formatDiplomaScore(academicForm.diploma_percentage, 'Not available')} />
                 <div className="space-y-2">
                   <Label htmlFor="backlog_count">Backlog Count</Label>
                   <Input
@@ -1117,6 +1064,13 @@ export default function Profile() {
                     <ReadonlyField label="10th Passing Year" value={student.passing_year10 != null ? String(student.passing_year10) : 'Not available'} />
                     <ReadonlyField label="12th / Diploma Board" value={student.board12_or_diploma || 'Not available'} />
                     <ReadonlyField label="12th / Diploma Passing Year" value={student.passing_year12_or_diploma != null ? String(student.passing_year12_or_diploma) : 'Not available'} />
+                    {higherQualifications(student).map((item) => (
+                      <Fragment key={item.label}>
+                        <ReadonlyField label={`${item.label} Board / University`} value={item.board || 'Not available'} />
+                        <ReadonlyField label={`${item.label} Passing Year`} value={item.year != null ? String(item.year) : 'Not available'} />
+                        <ReadonlyField label={`${item.label} Score`} value={item.score === '—' ? 'Not available' : item.score} />
+                      </Fragment>
+                    ))}
                     <ReadonlyField label="Exam Form Status" value={student.exam_form_status || 'Not available'} />
                     <ReadonlyField label="Attendance %" value={student.overall_attendance_percentage != null ? String(student.overall_attendance_percentage) : 'Not available'} />
                   </div>

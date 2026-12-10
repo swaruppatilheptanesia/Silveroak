@@ -381,6 +381,21 @@ export interface ApiAdminStudent {
   department: string;
   branch: string | null;
   batch_year: string;
+  /** 10th / 12th-or-diploma boards + passing years from the CRM. */
+  board10?: string | null;
+  passing_year10?: number | null;
+  board12_or_diploma?: string | null;
+  passing_year12_or_diploma?: number | null;
+  /** Prior UG / PG / ITI results from the CRM — only some master's students have them. */
+  board_ug?: string | null;
+  passing_year_ug?: number | null;
+  ug_percentage?: number | null;
+  board_pg?: string | null;
+  passing_year_pg?: number | null;
+  pg_percentage?: number | null;
+  board_iti?: string | null;
+  passing_year_iti?: number | null;
+  iti_percentage?: number | null;
   date_of_birth: string | null;
   profile_photo_url: string | null;
   profile_blocked: boolean;
@@ -602,6 +617,7 @@ export interface ApiAdminSelectionRecord {
   cgpa?: number | null;
   tenth_percentage?: number | null;
   twelfth_percentage?: number | null;
+  diploma_percentage?: number | null;
   backlog_count?: number | null;
   company_name: string;
   role: string;
@@ -685,4 +701,48 @@ export interface ApiRecentInterestRegistration {
   interest_type: string;
   status: InterestRegistrationStatus;
   registered_at: string;
+}
+
+// ── Nightly CRM → student sync (Super Admin → CRM Sync) ──
+
+export type CrmSyncRunStatus = 'running' | 'completed' | 'failed';
+
+export interface ApiCrmSyncFailure {
+  enrollment_number: string;
+  name: string;
+  error: string;
+}
+
+export interface ApiCrmSyncRun {
+  id: string;
+  trigger: 'scheduled' | 'manual';
+  triggered_by: string | null;
+  triggered_by_name: string | null;
+  status: CrmSyncRunStatus;
+  started_at: string;
+  finished_at: string | null;
+  total: number;
+  processed: number;
+  updated: number;
+  unchanged: number;
+  not_found: number;
+  failed: number;
+  failures: ApiCrmSyncFailure[];
+  error: string | null;
+}
+
+export interface ApiCrmSyncStatus {
+  schedule: {
+    /** Nightly run on/off (the Super Admin switch, or the server default when never switched). */
+    enabled: boolean;
+    source: 'setting' | 'default';
+    /** Whether the signed-in user may flip the switch (CRM_SYNC_TOGGLE_EMAILS). */
+    can_toggle: boolean;
+    updated_by_name: string | null;
+    updated_at: string | null;
+    time: { hour: number; minute: number };
+    timezone: string;
+    next_run_at: string | null;
+  };
+  last_run: ApiCrmSyncRun | null;
 }

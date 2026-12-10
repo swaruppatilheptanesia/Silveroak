@@ -11,6 +11,9 @@
  *   npx tsx scripts/backfill-student-branch.ts             # dry-run: report what would change
  *   npx tsx scripts/backfill-student-branch.ts --apply     # write branch
  *   npx tsx scripts/backfill-student-branch.ts --apply --all   # also refresh students that already have a value
+ *
+ * ℹ The nightly CRM sync (modules/crm-sync, Super Admin → CRM Sync) now refreshes these fields automatically; this
+ * script stays as a manual, dry-run-capable tool.
  */
 
 import 'dotenv/config';

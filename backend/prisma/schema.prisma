@@ -341,6 +341,16 @@ model Student {
   passing_year10                Int?
   board12_or_diploma            String?            @db.VarChar(200)
   passing_year12_or_diploma     Int?
+  // Prior UG / PG / ITI results from the CRM (master's students; most students have none).
+  board_ug                      String?            @db.VarChar(200)
+  passing_year_ug               Int?
+  ug_percentage                 Decimal?           @db.Decimal(5, 2)
+  board_pg                      String?            @db.VarChar(200)
+  passing_year_pg               Int?
+  pg_percentage                 Decimal?           @db.Decimal(5, 2)
+  board_iti                     String?            @db.VarChar(200)
+  passing_year_iti              Int?
+  iti_percentage                Decimal?           @db.Decimal(5, 2)
   // ERP `passOutDate` (raw string), seeded at signup + backfilled; shown in No-Dues reports.
   pass_out_date                 String?            @db.VarChar(40)
   linkedin_url                  String?            @db.Text
@@ -1755,4 +1765,38 @@ model RefreshToken {
   @@index([user_id])
   @@index([token])
   @@map("refresh_tokens")
+}
+
+// Nightly CRM → student sync runs (modules/crm-sync). Global, not per tenant: one job refreshes every student.
+model CrmSyncRun {
+  id                String    @id @default(uuid())
+  trigger           String    @db.VarChar(20) // scheduled | manual
+  triggered_by      String?
+  triggered_by_name String?   @db.VarChar(200)
+  status            String    @db.VarChar(20) // running | completed | failed
+  started_at        DateTime  @default(now())
+  finished_at       DateTime?
+  total             Int       @default(0)
+  processed         Int       @default(0)
+  updated           Int       @default(0)
+  unchanged         Int       @default(0)
+  not_found         Int       @default(0)
+  failed            Int       @default(0)
+  failures          Json      @default("[]") // first 200 {enrollment_number, name, error}
+  error             String?   @db.Text
+
+  @@index([started_at])
+  @@map("crm_sync_runs")
+}
+
+// Global key/value settings changed from the portal (not per tenant). First use: `crm_sync.enabled` — the
+// Super Admin → CRM Sync nightly on/off switch (absent = CRM_SYNC_ENABLED env default).
+model AppSetting {
+  key             String   @id @db.VarChar(100)
+  value           Json
+  updated_by      String?
+  updated_by_name String?  @db.VarChar(200)
+  updated_at      DateTime @updatedAt
+
+  @@map("app_settings")
 }

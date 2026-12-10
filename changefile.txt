@@ -5248,3 +5248,476 @@ placeready/mobile/lib/screens/voice_interview_screen.dart
 #   never committed — the transcript/captions still start with the interviewer. VAD model now prewarmed per worker
 #   process (was loaded after the student joined). Restart the agent worker. No migration.
 placeready/agent/src/main.ts
+
+# Enhancement: PlaceReady SR 17 — coding/SQL tests on the web (Flutter web player + multi-language compiler).
+#   Stages/practice tests whose paper has code or sql questions are `web_only`: the mobile app shows "Available on web
+#   only" + "Open on web" (launches the student web app = the same Flutter app built for web, served by the backend at
+#   /app) and the server rejects a start from android/ios (`POST …/attempts {platform}` → 422 PR_WEB_ONLY_TEST; older
+#   app builds send no platform → treated as mobile → blocked). Coding questions now carry a real runner config
+#   (languages ⊂ python/cpp/c/java/javascript/csharp/go, per-language starter, visible + hidden test cases with weights,
+#   time/memory limits); SQL questions carry schema_sql + reference_query (expected output computed at save) run on
+#   SQLite. Code runs through a runner-agnostic adapter (`shared/code-runner.ts`) with a self-hosted Piston backend
+#   (`code-runner-piston.ts`; Piston's public API closed to commercial use 2026-02-15). Students get a syntax-highlighted
+#   editor (re_editor) with language switch, "Run sample tests" (visible tests + custom stdin, per-attempt limit
+#   PR_CODE_RUN_PER_MIN) and paste blocking; hidden tests run at submit (weighted pass ratio, compile error = 0, budget
+#   PR_CODE_GRADE_BUDGET_MS, attempt claimed in_progress→grading atomically). Runner down → answer review_pending, staff
+#   "Re-run grading" (`POST /pr/assessments/attempts/:id/regrade-code`). Web proctoring parity: tab/window switch =
+#   app_switch, right-click/Ctrl+V paste blocked, leave-page prompt. Console: coding/SQL authoring (CodeQuestionFields,
+#   staff `POST /pr/code-run` to fill expected outputs), CSV import/export of test cases, bank `code_count`, drive
+#   "Web only · coding" badge, attempt "Code answers" panel. Placeholder ">8 chars = full marks" grading removed.
+#   Update-only guard: `prepareCorrect` re-validates a code/sql config against the stored question type (an update that
+#   sends only `correct` bypassed the Zod refine).
+# ⚠ MIGRATION REQUIRED: placeready/backend/prisma/schema.prisma — PrAnswer.run_results Json? (additive).
+#   cd placeready/backend && npx prisma migrate dev --name pr_code_run_results   (submit of a coding paper 500s until applied)
+# ⚠ NEW ENV (placeready/backend/.env): PR_CODE_RUNNER_URL (''=disabled, e.g. http://127.0.0.1:2000), PR_CODE_RUNNER_KIND=piston,
+#   PR_CODE_RUNNER_TIMEOUT_MS=30000, PR_CODE_RUN_PER_MIN=20, PR_CODE_GRADE_BUDGET_MS=60000, PR_STUDENT_WEB_URL=https://<host>/app,
+#   CORS_ORIGIN += http://localhost:5800 (flutter run -d chrome dev only). Restart the backend after editing .env.
+# ⚠ PISTON (server, no auth → bind to localhost only):
+#   docker run -d --name piston --privileged --restart unless-stopped -p 127.0.0.1:2000:2000 -v piston_packages:/piston/packages \
+#     -e PISTON_RUN_TIMEOUT=10000 -e PISTON_COMPILE_TIMEOUT=20000 -e PISTON_OUTPUT_MAX_SIZE=65536 \
+#     --tmpfs /piston/jobs:exec,uid=1000,gid=1000,mode=711 ghcr.io/engineer-man/piston
+#   then install runtimes python, gcc, java, node, dotnet, go, sqlite3 (cli/index.js ppman install …) and check GET /api/v2/runtimes.
+# ⚠ FLUTTER: `flutter create --platforms=web .` was run (mobile/web/ added) + `flutter pub get` (re_editor, re_highlight, web).
+#   Build + publish the web app: cd placeready/mobile && flutter build web --release --base-href /app/ --no-web-resources-cdn
+#     --dart-define=API_BASE_URL=/api --dart-define=PR_BASE_URL=/api && cd ../backend && npm run web:sync   (public/app is gitignored).
+#   The web app needs https (or localhost) — flutter_secure_storage + mic are blocked on plain http over a LAN IP.
+# ⚠ SECRET: placeready/backend/.env.example briefly carried the real SARVAM_API_KEY (pushed to main) — it was blanked; rotate the key.
+#   HOSTED RUNNER OPTION (added same day, no Docker needed): PR_CODE_RUNNER_KIND=onlinecompiler + PR_CODE_RUNNER_KEY (SECRET,
+#   .env only) uses onlinecompiler.io (Free plan: 100k runs/month, commercial use allowed, 30 requests/min per ACCOUNT,
+#   2 runs at once, 8 tests per judged request → PR_CODE_RUNNER_BATCH=8; Starter $10/mo = 60/min, 20 tests). New adapter
+#   backend/src/shared/code-runner-onlinecompiler.ts (run-tests for a whole test set in ONE request, run-code-sync for
+#   single runs, 429 retried twice then review_pending). `CodeRunner.runTests?` + shared `runTestCases()` (code-runner.ts)
+#   now drive grading + the student Run endpoint for BOTH engines (Piston falls back to per-test runs with the compile
+#   short-circuit). PR_CODE_RUNNER_COMPILERS='{"python":"python-3.15"}' overrides versioned compiler ids when they roll.
+#   ⚠ Expected outputs of SQL questions are computed by whichever runner is active at save time — switching engines
+#   later can change the sqlite output format; re-save SQL questions after a switch. Piston (self-hosted) stays supported.
+#   Runner setup is IN THE REPO (no hand configuration on the host): placeready/infra/piston/ — docker-compose.yml (pinned
+#   limits, localhost-bound, amd64 platform pin for Apple Silicon), runtimes.txt (pinned versions), install-runtimes.sh
+#   (idempotent, uses Piston's POST /api/v2/packages). Backend scripts: npm run piston:up | piston:install | piston:logs | piston:down.
+placeready/infra/piston/docker-compose.yml
+placeready/infra/piston/runtimes.txt
+placeready/infra/piston/install-runtimes.sh
+placeready/infra/piston/README.md
+placeready/.gitignore
+placeready/backend/.env.example
+placeready/backend/package.json
+placeready/backend/prisma/schema.prisma
+placeready/backend/src/app.ts
+placeready/backend/src/config/env.ts
+placeready/backend/src/shared/code-runner.ts
+placeready/backend/src/shared/code-runner-piston.ts
+placeready/backend/src/shared/code-runner-onlinecompiler.ts
+placeready/backend/src/shared/code-config.ts
+placeready/backend/src/shared/utils/sliding-window.ts
+placeready/backend/src/modules/pr-question-banks/question-type-catalog.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.schema.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.service.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.controller.ts
+placeready/backend/src/modules/pr-question-banks/pr-question-bank.routes.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.schema.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.service.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.controller.ts
+placeready/backend/src/modules/pr-assessments/pr-assessment.routes.ts
+placeready/backend/src/modules/pr-drives/drive-paper.ts
+placeready/backend/src/modules/pr-drives/pr-drive.service.ts
+placeready/frontend/src/lib/codeQuestion.ts
+placeready/frontend/src/components/pr/CodeQuestionFields.tsx
+placeready/frontend/src/services/placereadyService.ts
+placeready/frontend/src/lib/questionImport.ts
+placeready/frontend/src/pages/content/QuestionBanksTab.tsx
+placeready/frontend/src/pages/content/AssessmentBuilderTab.tsx
+placeready/frontend/src/pages/tpo/DrivesPage.tsx
+placeready/mobile/pubspec.yaml
+placeready/mobile/pubspec.lock
+placeready/mobile/web/ (new Flutter web target)
+placeready/mobile/lib/core/platform_info.dart
+placeready/mobile/lib/core/app_switch_io.dart
+placeready/mobile/lib/core/app_switch_web.dart
+placeready/mobile/lib/core/web_link.dart
+placeready/mobile/lib/core/test_proctor.dart
+placeready/mobile/lib/core/pr_service.dart
+placeready/mobile/lib/mock/assessment_fixtures.dart
+placeready/mobile/lib/widgets/code_question_editor.dart
+placeready/mobile/lib/screens/assessment_common.dart
+placeready/mobile/lib/screens/assessment_player_screen.dart
+placeready/mobile/lib/screens/drive_detail_screen.dart
+placeready/mobile/lib/screens/practice_hub_screen.dart
+placeready/mobile/lib/screens/voice_interview_screen.dart
+
+# Bugfix: PlaceReady student web app (/app) rendered a BLANK page — the CORS allowlist rejected the backend's OWN
+#   origin. Flutter's bootstrap loads CanvasKit with a module `import()`, and browsers send an `Origin` header on
+#   same-origin module loads (and on non-GET fetches), so `Origin: http://localhost:4100` hit the cors() callback,
+#   was not in CORS_ORIGIN, and got a 500 JSON body instead of canvaskit.js. curl (no Origin) made it look fine.
+#   The same rule would have failed every API call the web app makes in production. cors() is now applied
+#   per-request and also allows an Origin whose host equals the request's Host (same-origin); configured origins
+#   and keyless native/curl requests are unchanged; foreign origins are still rejected. No migration.
+placeready/backend/src/app.ts
+
+# Bugfix: PlaceReady web/mobile player showed "Could not load this assessment." on Start for a paper with a NEW-style
+#   coding question. `_aitemFromJson` (pr_service.dart) still read the legacy `starter` field with `as String?`, but a
+#   coding config's `starter` is a per-language MAP → Dart TypeError while parsing the definition (not an API error, so
+#   the generic message). Now `starter` is only read when it is a String; the map path (`starters`) was already there.
+#   Rebuilt + synced the web app (npm run web:sync). No backend change, no migration.
+placeready/mobile/lib/core/pr_service.dart
+
+# Bugfix: 10th / 12th / Diploma marks — re-sync from the fixed (live) CRM + consistent display everywhere.
+#   The staging CRM (CRM_STUDENT_DETAIL_URL …:44326/api/CRMAPIStudent/GetStudentDetailByEnrollmentNo) still returns a
+#   placeholder for most students (10th 51.34%, "DIPLOMA/LJ UNI", 7.58, 2020/2023); the client confirms the LIVE CRM is
+#   fixed. Marks are copied from the CRM ONLY at signup, so new students get real marks automatically but existing ones
+#   need a one-time re-sync. Shared mapper `crmAcademicMarks()` (auth.service.ts) now drives signup + the script; a 12th
+#   score ≤ 10 is treated as a diploma CGPA even if the board name lacks "diploma"; 0 = not published.
+#   Portal fixes: missing marks show "—" (were "0" / "0%" — admin normalizer coerced a null 10th to 0); diploma shown as
+#   "7.58 / 10" (CGPA) or "72.5%" and labelled "Diploma" (was "Diploma %" / hidden); a diploma student's 12th slot shows
+#   Diploma (Student List, Verification, details dialog, Profile, faculty Department Students) with board · passing year;
+#   Diploma column added to all exports (Student List, Interest Lists, Selection DB, Applications, Faculty Programs) +
+#   diploma added to those payloads; admin student payload now carries board10/passing_year10/board12_or_diploma/
+#   passing_year12_or_diploma. Eligibility: rule form sends null (= Any) instead of 0 and can clear a minimum; diploma
+#   students are not tested on Min 12th; a missing mark no longer fails the default (faculty / list badge) check.
+#   No migration.
+# ⚠ RUN ONCE ON PRODUCTION (backend .env must point at the LIVE CRM):
+#   cd backend && npx tsx scripts/backfill-student-marks-from-crm.ts           # dry-run — review, check no placeholder warning
+#   cd backend && npx tsx scripts/backfill-student-marks-from-crm.ts --apply
+#   PlaceReady boards/years: cd placeready/backend && npx tsx scripts/backfill-student-scores-from-crm.ts [--apply]
+backend/src/modules/auth/auth.service.ts
+backend/src/modules/admin/admin.service.ts
+backend/src/modules/faculty/faculty.service.ts
+backend/src/modules/applications/application.service.ts
+backend/scripts/backfill-student-marks-from-crm.ts
+placeready/backend/scripts/backfill-student-scores-from-crm.ts
+frontend/src/lib/formatters.ts
+frontend/src/lib/validations.ts
+frontend/src/lib/applicationExport.ts
+frontend/src/services/adminService.ts
+frontend/src/types/student.ts
+frontend/src/types/admin.ts
+frontend/src/types/application.ts
+frontend/src/types/faculty.ts
+frontend/src/components/admin/StudentListTab.tsx
+frontend/src/components/admin/VerificationTab.tsx
+frontend/src/components/admin/AdminStudentDetailsDialog.tsx
+frontend/src/components/admin/EligibilityRulesTab.tsx
+frontend/src/components/admin/SelectionDatabaseTab.tsx
+frontend/src/pages/Profile.tsx
+frontend/src/pages/admin/InterestLists.tsx
+frontend/src/pages/faculty/DepartmentStudents.tsx
+frontend/src/pages/faculty/FacultyPrograms.tsx
+
+# Enhancement: PlaceReady student app UI revamp (from "PlaceReady Mobile Prototype.html")
+# New design system (Geist / Geist Mono / Instrument Serif, light + persisted dark mode), 4-tab glass shell
+# (Today / Drives / My Readiness / Practice), Profile from the header avatar (Settings merged in), every screen
+# restyled. All existing features kept; prototype items that would be new features were left out (drives search,
+# Forgot password, mic meter/pause, practice AI interview, push/language/help rows, notification Clear,
+# By-question, Trend card, per-pillar tips). Branch feature/mobile-ui-revamp in the placeready repo.
+# No migration, no backend change.
+placeready/mobile/pubspec.yaml
+placeready/mobile/assets/fonts/ (Geist, Geist Mono, Instrument Serif TTFs)
+placeready/mobile/lib/main.dart
+placeready/mobile/lib/theme.dart
+placeready/mobile/lib/core/theme_controller.dart
+placeready/mobile/lib/core/pr_service.dart
+placeready/mobile/lib/mock/assessment_fixtures.dart
+placeready/mobile/lib/widgets/ui.dart
+placeready/mobile/lib/widgets/shell.dart
+placeready/mobile/lib/widgets/mesh.dart
+placeready/mobile/lib/widgets/celebrate.dart
+placeready/mobile/lib/widgets/drive_bits.dart
+placeready/mobile/lib/widgets/auth_widgets.dart
+placeready/mobile/lib/widgets/code_question_editor.dart
+placeready/mobile/lib/widgets/pr_widgets.dart (removed)
+placeready/mobile/lib/screens/splash_screen.dart
+placeready/mobile/lib/screens/home_screen.dart
+placeready/mobile/lib/screens/today_screen.dart
+placeready/mobile/lib/screens/drives_screen.dart
+placeready/mobile/lib/screens/drive_detail_screen.dart
+placeready/mobile/lib/screens/drive_report_screen.dart
+placeready/mobile/lib/screens/progress_screen.dart
+placeready/mobile/lib/screens/practice_screen.dart
+placeready/mobile/lib/screens/practice_hub_screen.dart (removed, merged into practice_screen)
+placeready/mobile/lib/screens/practice_videos_screen.dart (removed, merged into practice_screen)
+placeready/mobile/lib/screens/assessment_common.dart
+placeready/mobile/lib/screens/assessment_player_screen.dart
+placeready/mobile/lib/screens/voice_interview_screen.dart
+placeready/mobile/lib/screens/feedback_report_screen.dart
+placeready/mobile/lib/screens/mock_interview_screen.dart
+placeready/mobile/lib/screens/mock_review_screen.dart
+placeready/mobile/lib/screens/profile_screen.dart
+placeready/mobile/lib/screens/settings_screen.dart (removed, merged into profile_screen)
+placeready/mobile/lib/screens/privacy_screens.dart
+placeready/mobile/lib/screens/login_screen.dart
+placeready/mobile/lib/screens/signup_screen.dart
+placeready/mobile/lib/screens/onboarding_screen.dart
+placeready/mobile/test/ui_preview/ (screenshot harness + fixtures + preview tests)
+
+# Bugfix + Enhancement: PlaceReady app — follow-up to the UI revamp (2026-12-07)
+# Segmented tabs (Drives All/Graded/Practice, Practice Tests/Interviews/Videos) had labels pinned to the top
+# with the thumb below — labels now fill the control and the counts sit on the label baseline. Drives gained a
+# name/company search and client-side pages (8 per page, shared PagerBar with Videos). Notification rows are
+# now spaced cards. No migration, no backend change.
+placeready/mobile/lib/widgets/ui.dart
+placeready/mobile/lib/screens/drives_screen.dart
+placeready/mobile/lib/screens/practice_screen.dart
+placeready/mobile/lib/screens/home_screen.dart
+placeready/mobile/test/ui_preview/fixtures.dart
+placeready/mobile/test/ui_preview/preview_test.dart
+
+# Enhancement: PlaceReady client sheet Tier 1 — SR 45, 49, 53, 55 (2026-12-08, committed on placeready main)
+# SR 53: "General Practice Videos" renamed "Training Resources Library" (menu, page title, drive builder text;
+# route /videos + permission pr_practice_videos unchanged). SR 55: console menu reordered — Dashboard → Drives →
+# Mock Interviews → Question Banks → Training Resources Library → Students → … SR 49: Notifications & Nudges opens
+# on the Sent list (server-paged, searchable on message/title/audience) with a "Compose nudge" button at the top
+# that opens the composer in a dialog. SR 45: Create Drive → Campus drive gets a "Posting Type / Program" filter
+# (SOU posting-type masters via new GET /api/pr/sou/posting-types; /pr/sou/events forwards posting_type_master_id);
+# editing a drive preselects its posting type. No migration, no SOU backend change.
+placeready/frontend/src/lib/consoleNav.ts
+placeready/frontend/src/pages/VideosPage.tsx
+placeready/frontend/src/pages/tpo/DrivesPage.tsx
+placeready/frontend/src/pages/tpo/NudgesPage.tsx
+placeready/frontend/src/services/placereadyService.ts
+placeready/backend/src/modules/pr-nudges/pr-nudges.schema.ts
+placeready/backend/src/modules/pr-nudges/pr-nudges.service.ts
+placeready/backend/src/shared/utils/sou-client.ts
+placeready/backend/src/modules/pr-sou/pr-sou.service.ts
+placeready/backend/src/modules/pr-sou/pr-sou.controller.ts
+placeready/backend/src/modules/pr-sou/pr-sou.routes.ts
+
+# Enhancement: PlaceReady client sheet Tier 2 — SR 46, 47, 50, 51 (2026-12-08, committed on placeready main)
+# ⚠ MIGRATION REQUIRED — placeready/backend/prisma/schema.prisma: 20261208115757_pr_drive_program
+#   (pr_drives.academic_year / posting_type_id / posting_type + index) and 20261208120153_pr_video_companies
+#   (new pr_video_companies table + pr_practice_videos.company_id FK ON DELETE SET NULL). Both additive.
+#   Server: cd placeready/backend && npx prisma migrate deploy (then restart the backend). Applied locally.
+# SR 47/50: Drive reports filter Academic Year → Posting Type → Drive (replaces batch/passing year on the Drive tab;
+# Practice tab unchanged). A drive's program is snapshotted from its SOU campus drive's posting on create/edit and
+# self-healed by GET /api/pr/reports/employability/drive-options; with no drive picked the cohort is the students
+# registered to any matching drive. SR 46: training videos can be grouped by Company like Category (console
+# Companies manager + filter + badge; drive builder picker pre-filters by the drive's company; student app company
+# chips) — new /api/pr/videos/companies CRUD. SR 51: one shared console pager (always shows the total, records per
+# page 10/20/50/100, clamps the page) on every list; drives, overrides, videos are server-paged, mock interviews,
+# review queue, deletions, skills and report tables are paged client-side (Practice report's 300-row cap removed);
+# faculty dashboard "Needs attention" now counts the at-risk bands directly.
+placeready/backend/prisma/schema.prisma
+placeready/backend/src/modules/pr-drives/drive-program.ts
+placeready/backend/src/modules/pr-drives/pr-drive.service.ts
+placeready/backend/src/modules/pr-reports/ai-summary.ts
+placeready/backend/src/modules/pr-reports/pr-reports.controller.ts
+placeready/backend/src/modules/pr-reports/pr-reports.routes.ts
+placeready/backend/src/modules/pr-reports/pr-reports.schema.ts
+placeready/backend/src/modules/pr-reports/pr-reports.service.ts
+placeready/backend/src/modules/pr-videos/pr-video.controller.ts
+placeready/backend/src/modules/pr-videos/pr-video.routes.ts
+placeready/backend/src/modules/pr-videos/pr-video.schema.ts
+placeready/backend/src/modules/pr-videos/pr-video.service.ts
+placeready/frontend/src/components/pr/Pager.tsx
+placeready/frontend/src/pages/admin/AuditLog.tsx
+placeready/frontend/src/pages/admin/DataDeletion.tsx
+placeready/frontend/src/pages/admin/RoleAssignment.tsx
+placeready/frontend/src/pages/admin/UserManagement.tsx
+placeready/frontend/src/pages/content/QuestionBanksTab.tsx
+placeready/frontend/src/pages/content/SkillsTab.tsx
+placeready/frontend/src/pages/faculty/FacultyOverview.tsx
+placeready/frontend/src/pages/faculty/FacultyReviewPage.tsx
+placeready/frontend/src/pages/faculty/FacultyStudentsPage.tsx
+placeready/frontend/src/pages/tpo/DataDeletionApprovals.tsx
+placeready/frontend/src/pages/tpo/DrivesPage.tsx
+placeready/frontend/src/pages/tpo/MockPage.tsx
+placeready/frontend/src/pages/tpo/NudgesPage.tsx
+placeready/frontend/src/pages/tpo/OverridesPage.tsx
+placeready/frontend/src/pages/tpo/ReportsPage.tsx
+placeready/frontend/src/pages/tpo/StudentsPage.tsx
+placeready/frontend/src/pages/VideosPage.tsx
+placeready/frontend/src/services/placereadyService.ts
+placeready/mobile/lib/core/pr_service.dart
+placeready/mobile/lib/screens/practice_screen.dart
+placeready/mobile/test/ui_preview/fixtures.dart
+
+# Enhancement: PlaceReady client sheet Tier 3 (SR 48, 54) — committed on placeready main 2026-12-08.
+# ⚠ MIGRATION REQUIRED — placeready/backend/prisma/schema.prisma: PrMockInterview.type (VARCHAR(20) default
+# 'practice') + PrDriveModule.mock_interview_id (TEXT null), migration 20261208131600_pr_mock_interview_type —
+# run `npx prisma migrate deploy` in placeready/backend on the server, then restart the backend.
+# SR 48: AI interview rounds are approved by the Super Admin only — new Admin → "AI Round Approvals" page
+# (/admin/ai-approvals, /api/pr/ai-approvals): cross-drive list of students who cleared every gate before their
+# next AI round, search + drive filter, bulk/per-row approve with an optional note, undo any time, Excel download,
+# dashboard tile. The TPO Head keeps non-AI unlocks/reopen/eligibility/cancel; AI unlock/revoke/attempt reset
+# return 403 for everyone but the Super Admin. App text: "Waiting for approval to start this interview."
+# SR 54: Mock interviews get a type (Practice / TPO Communication Practice); existing ones stay Practice. A
+# communication test is added to a drive as a "mock" module (one drive per test, Communication readiness pillar):
+# students take it from the drive's stage list (gates/unlocks apply), submit → "Awaiting review", the staff
+# review score passes/fails the gate. Mock page = two tabs + a per-test Review (submissions → session review);
+# the separate Reviews tab is gone (notification links open the session directly).
+placeready/backend/prisma/schema.prisma
+placeready/backend/prisma/migrations/20261208131600_pr_mock_interview_type/migration.sql
+placeready/backend/src/app.ts
+placeready/backend/src/modules/pr-ai-approvals/pr-ai-approvals.controller.ts
+placeready/backend/src/modules/pr-ai-approvals/pr-ai-approvals.routes.ts
+placeready/backend/src/modules/pr-ai-approvals/pr-ai-approvals.schema.ts
+placeready/backend/src/modules/pr-ai-approvals/pr-ai-approvals.service.ts
+placeready/backend/src/modules/pr-drives/pr-drive.routes.ts
+placeready/backend/src/modules/pr-drives/pr-drive.schema.ts
+placeready/backend/src/modules/pr-drives/pr-drive.service.ts
+placeready/backend/src/modules/pr-interviews/pr-interview.service.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.controller.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.routes.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.schema.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.service.ts
+placeready/frontend/src/App.tsx
+placeready/frontend/src/components/pr/NotificationBell.tsx
+placeready/frontend/src/lib/aiApprovalsExport.ts
+placeready/frontend/src/lib/consoleNav.ts
+placeready/frontend/src/pages/admin/AdminDashboard.tsx
+placeready/frontend/src/pages/admin/AiApprovals.tsx
+placeready/frontend/src/pages/tpo/DrivesPage.tsx
+placeready/frontend/src/pages/tpo/MockPage.tsx
+placeready/frontend/src/pages/tpo/OverridesPage.tsx
+placeready/frontend/src/services/placereadyService.ts
+placeready/mobile/lib/core/pr_service.dart
+placeready/mobile/lib/screens/drive_detail_screen.dart
+placeready/mobile/lib/screens/practice_screen.dart
+placeready/mobile/test/ui_preview/fixtures.dart
+placeready/mobile/test/ui_preview/preview_test.dart
+
+# Enhancement: PlaceReady SR 54 follow-up (2026-12-08) — "TPO Communication Practice" is now an option in the drive
+#   builder's Add-module (test type) list; its card picks the communication test and sets Attempts, Score rule, Unlock
+#   and the Unlock gate. Students can re-record within the attempts (each attempt reviewed; score rule decides the
+#   stage; a retake waits until the previous attempt is reviewed; TPO "Reset attempts" works for it). The Mock
+#   Interviews create form no longer asks for a Type — it follows the tab (Practice / TPO Communication Practice).
+# ⚠ MIGRATION REQUIRED — placeready/backend/prisma/schema.prisma: PrMockSession.attempt_no (default 1) + unique
+#   (interview_id, student_id, attempt_no) replacing (interview_id, student_id). Run `npx prisma migrate deploy`
+#   (migration 20261208134911_pr_mock_session_attempts), then restart the PlaceReady backend.
+placeready/backend/prisma/schema.prisma
+placeready/backend/prisma/migrations/20261208134911_pr_mock_session_attempts/migration.sql
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.service.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.controller.ts
+placeready/backend/src/modules/pr-drives/pr-drive.service.ts
+placeready/frontend/src/pages/tpo/DrivesPage.tsx
+placeready/frontend/src/pages/tpo/MockPage.tsx
+placeready/frontend/src/services/placereadyService.ts
+placeready/mobile/lib/core/pr_service.dart
+placeready/mobile/lib/screens/drive_detail_screen.dart
+placeready/mobile/lib/screens/mock_interview_screen.dart
+placeready/mobile/test/ui_preview/fixtures.dart
+
+# Enhancement: PlaceReady mock video interview as ONE continuous video (2026-12-08) — students record the whole mock
+#   interview (Practice + TPO Communication Practice) in a single video: questions come in a random order per student,
+#   "Next question" marks where each answer starts, "Finish recording" ends it; the student sees the question list with
+#   timestamps (no playback) and submits. Reviewers get a segmented player (click a segment/question to jump), and score
+#   the whole video on a 5-criterion rubric (1–10 each → /50 → readiness %, 4 bands: Not Ready Yet / Needs Practice /
+#   Almost Ready / Interview Ready) with overall feedback + an AV-quality flag. Older per-question sessions still open
+#   and can be scored. The student app shows the rubric scores, band and feedback once reviewed.
+# ⚠ MIGRATION REQUIRED — placeready/backend/prisma/schema.prisma: PrMockSession gains video_url, video_kind,
+#   duration_sec, question_order (Json, default []), segments (Json, default []), rubric (Json), feedback, av_limited
+#   (default false). Run `npx prisma migrate deploy` (migration 20261208141641_pr_mock_single_video), then restart the
+#   PlaceReady backend. The video upload allows up to 600 MB — raise the reverse proxy's body limit (nginx
+#   client_max_body_size) for /api/pr/mock-interviews/sessions/*/video if it is lower.
+placeready/backend/prisma/schema.prisma
+placeready/backend/prisma/migrations/20261208141641_pr_mock_single_video/migration.sql
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.schema.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.service.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.controller.ts
+placeready/backend/src/modules/pr-mock-interviews/pr-mock-interview.routes.ts
+placeready/frontend/src/pages/tpo/MockSessionReview.tsx
+placeready/frontend/src/pages/tpo/MockPage.tsx
+placeready/frontend/src/pages/faculty/FacultyReviewPage.tsx
+placeready/frontend/src/pages/faculty/FacultyOverview.tsx
+placeready/frontend/src/services/placereadyService.ts
+placeready/mobile/lib/core/pr_service.dart
+placeready/mobile/lib/screens/mock_interview_screen.dart
+placeready/mobile/lib/screens/mock_review_screen.dart
+placeready/mobile/lib/screens/practice_screen.dart
+placeready/mobile/lib/screens/today_screen.dart
+placeready/mobile/lib/screens/drive_detail_screen.dart
+placeready/mobile/test/ui_preview/fixtures.dart
+placeready/mobile/test/ui_preview/preview_test.dart
+
+# Enhancement: Show the CRM's prior UG / PG / ITI results (board, passing year, score) in the SOU portal — the TPO
+#   admin student popup (Students → View → Academic Profile) and the student's own Profile (CRM academic details).
+#   Only some master's students have them; a qualification renders only when the CRM sent something for it. Scores
+#   may be a percentage or a CGPA (≤ 10 shows as "x / 10"). Copied at signup; existing students re-sync with the
+#   marks backfill script (now also covers UG/PG/ITI).
+# ⚠ MIGRATION REQUIRED — backend/prisma/schema.prisma: Student gains board_ug, passing_year_ug, ug_percentage,
+#   board_pg, passing_year_pg, pg_percentage, board_iti, passing_year_iti, iti_percentage (all nullable).
+#   Run `npx prisma migrate deploy` (migration 20261209050307_student_ug_pg_iti_marks), restart the backend. Existing
+#   students are filled by the nightly CRM sync (or manually: scripts/backfill-student-marks-from-crm.ts --apply).
+backend/prisma/schema.prisma
+backend/src/modules/auth/auth.service.ts
+backend/src/modules/admin/admin.service.ts
+backend/scripts/backfill-student-marks-from-crm.ts
+frontend/src/types/admin.ts
+frontend/src/types/student.ts
+frontend/src/lib/formatters.ts
+frontend/src/components/admin/StudentListTab.tsx
+frontend/src/pages/Profile.tsx
+
+# Enhancement: Nightly automatic CRM → student sync, so nobody has to run backfill scripts on the server. Every night
+#   at 2:00 AM IST the backend refreshes every student's CRM-owned data (profile, course/branch, semester,
+#   SPI/CPI/CGPA, 10th/12th/diploma, UG/PG/ITI, addresses) — only real CRM values overwrite (a blank CRM value keeps
+#   the stored one); email, photo, alternate phone and LinkedIn are never changed. Super Admin → "CRM Sync" tab shows
+#   the last run (counts + failed students) and has a "Run now" button. One run at a time even with several backend
+#   instances; transient CRM HTTP 500s are retried; a run cut off by a restart is closed as failed on boot.
+#   Also fixes CRM date parsing: birth dates were stored one day early on an IST server (the sync corrects them).
+# ⚠ MIGRATION REQUIRED — backend/prisma/schema.prisma: new model CrmSyncRun (table crm_sync_runs).
+#   Run `npx prisma migrate deploy` (migration 20261209*_crm_sync_runs), then restart the backend.
+#   Env (backend/.env, optional): CRM_SYNC_ENABLED (default: on when NODE_ENV=production, off otherwise),
+#   CRM_SYNC_TIME=02:00 (HH:mm IST). The production backend process just needs to be running at that time — no crontab.
+backend/prisma/schema.prisma
+backend/src/modules/crm-sync/crm-sync.service.ts
+backend/src/modules/crm-sync/crm-sync.scheduler.ts
+backend/src/modules/crm-sync/crm-sync.controller.ts
+backend/src/modules/admin/admin.routes.ts
+backend/src/modules/auth/auth.service.ts
+backend/src/config/env.ts
+backend/src/server.ts
+backend/.env.example
+backend/scripts/backfill-student-marks-from-crm.ts
+backend/scripts/backfill-student-cgpa-from-crm.ts
+backend/scripts/backfill-student-branch.ts
+frontend/src/types/admin.ts
+frontend/src/services/adminService.ts
+frontend/src/hooks/use-admin-api.ts
+frontend/src/components/superadmin/CrmSyncTab.tsx
+frontend/src/pages/superadmin/SuperAdminDashboard.tsx
+
+# Enhancement: Super Admin → CRM Sync now has an on/off switch for the nightly sync (no server .env edit or restart
+#   needed). Turning it off asks for confirmation; who switched it and when is shown and audit-logged. The 2 AM timer
+#   always runs and checks the switch at that moment. Never switched = the CRM_SYNC_ENABLED env default (on in
+#   production). Run now works whether the switch is on or off.
+# ⚠ MIGRATION REQUIRED — backend/prisma/schema.prisma: new model AppSetting (table app_settings, global key/value).
+#   Run `npx prisma migrate deploy` (migration 20261209*_app_settings), then restart the backend.
+backend/prisma/schema.prisma
+backend/src/modules/crm-sync/crm-sync.service.ts
+backend/src/modules/crm-sync/crm-sync.scheduler.ts
+backend/src/modules/crm-sync/crm-sync.controller.ts
+backend/src/modules/admin/admin.routes.ts
+frontend/src/types/admin.ts
+frontend/src/services/adminService.ts
+frontend/src/hooks/use-admin-api.ts
+frontend/src/components/superadmin/CrmSyncTab.tsx
+
+# Enhancement: Only krishnasalvi.web@silveroakuni.ac.in can switch the nightly CRM sync on/off. Other Super Admins
+#   still see the status, last run and Run now, but no switch (a note says only the designated administrator can
+#   change it); the server also refuses the change (403 CRM_SYNC_TOGGLE_NOT_ALLOWED). The allowed list is
+#   CRM_SYNC_TOGGLE_EMAILS (comma-separated; default = that email; the account must be a Super Admin). No migration.
+backend/src/config/env.ts
+backend/.env.example
+backend/src/modules/crm-sync/crm-sync.service.ts
+backend/src/modules/crm-sync/crm-sync.controller.ts
+frontend/src/types/admin.ts
+frontend/src/components/superadmin/CrmSyncTab.tsx
+
+# Enhancement: PlaceReady Employability Report demo data (local DB only) — seeds 32 students, 2 graded drives
+# (TechCorp / InnovateSoft) with skill-tagged papers + graded answers, scored AI HR interviews, GD scores, practice
+# tests, a reviewed mock interview, video views and back-dated readiness history, so the individual card/PDF,
+# Student History and the cohort (group) report/PDF all show realistic data. Idempotent; fixed ids + @rptdemo.local
+# emails; `--remove --apply` deletes everything it created. No app code / schema change, no migration.
+#   cd placeready/backend && npx tsx prisma/report-demo-seed.ts [--apply | --remove --apply]
+placeready/backend/prisma/report-demo-seed.ts
+
+# Enhancement: Client UAT seed for PlaceReady staging + the linked SOU portal data, with a client credential list.
+#   Local-only, gitignored folder uat-seed/ (copied to the staging servers by hand): sou-uat-seed.ts (34 students
+#   with photos + PDF resumes, staff + recruiter logins, 3 companies/postings/applications/campus-drive events),
+#   placeready-uat-seed.ts (same students by SOU id, banks, 3 drives linked to the SOU events with cohort history,
+#   grading/GD/eligibility queues, practice, mocks, videos, nudges, readiness history), lib.ts, README.md (run
+#   order) and PlaceReady-UAT-credentials.md. Shared password Password@123. Additive + idempotent (fixed ids,
+#   @uat.silveroakuni.ac.in / uat.*@silveroakuni.ac.in emails); `--remove --apply` deletes only UAT data.
+#   No app code / schema change, no migration.
+#   cd backend && npx tsx ../uat-seed/sou-uat-seed.ts --apply        (first)
+#   cd placeready/backend && npx tsx ../../uat-seed/placeready-uat-seed.ts --apply
+.gitignore

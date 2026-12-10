@@ -57,8 +57,16 @@ const emptyRule: RuleFormData = {
   min_cgpa: 0,
   max_backlogs: 0,
   required_branches: [],
-  min_tenth_percentage: 0,
-  min_twelfth_percentage: 0,
+  // null = "Any". Sending 0 made the backend treat it as a real minimum, which failed every student with no
+  // 12th (all diploma students) while the card still read "Any".
+  min_tenth_percentage: null,
+  min_twelfth_percentage: null,
+};
+
+/** Empty / 0 / invalid → null (= Any); otherwise the number. */
+const minimumOrAny = (raw: string): number | null => {
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
 };
 
 export default function EligibilityRulesTab() {
@@ -114,8 +122,8 @@ export default function EligibilityRulesTab() {
       min_cgpa: rule.min_cgpa ?? 0,
       max_backlogs: rule.max_backlogs,
       required_branches: rule.required_branches || [],
-      min_tenth_percentage: rule.min_tenth_percentage ?? 0,
-      min_twelfth_percentage: rule.min_twelfth_percentage ?? 0,
+      min_tenth_percentage: rule.min_tenth_percentage ?? null,
+      min_twelfth_percentage: rule.min_twelfth_percentage ?? null,
     });
     resetScopeCascade();
     setIsDialogOpen(true);
@@ -340,11 +348,11 @@ export default function EligibilityRulesTab() {
                   min="0"
                   max="100"
                   placeholder="e.g., 60"
-                  value={formData.min_tenth_percentage || ''}
+                  value={formData.min_tenth_percentage ?? ''}
                   onChange={(event) =>
                     setFormData((current) => ({
                       ...current,
-                      min_tenth_percentage: parseFloat(event.target.value) || undefined,
+                      min_tenth_percentage: minimumOrAny(event.target.value),
                     }))
                   }
                 />
@@ -357,14 +365,15 @@ export default function EligibilityRulesTab() {
                   min="0"
                   max="100"
                   placeholder="e.g., 60"
-                  value={formData.min_twelfth_percentage || ''}
+                  value={formData.min_twelfth_percentage ?? ''}
                   onChange={(event) =>
                     setFormData((current) => ({
                       ...current,
-                      min_twelfth_percentage: parseFloat(event.target.value) || undefined,
+                      min_twelfth_percentage: minimumOrAny(event.target.value),
                     }))
                   }
                 />
+                <p className="text-xs text-muted-foreground">Leave empty for any. Diploma students are not checked against this.</p>
               </div>
             </div>
 

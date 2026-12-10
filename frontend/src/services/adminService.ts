@@ -6,6 +6,8 @@ import { apiClient } from './apiClient';
 import { parseApiErrorEnvelope, type ApiErrorDetail } from '@/lib/apiError';
 import type {
   ApiAuditLog,
+  ApiCrmSyncRun,
+  ApiCrmSyncStatus,
   ApiAdminEligibilityRule,
   ApiAdminPortfoliosResponse,
   ApiAdminSelectionDatabaseResponse,
@@ -160,7 +162,8 @@ function normalizeAcademicProfile(raw: RawAcademicProfile): AcademicProfile {
   return {
     student_id: raw.student_id,
     cgpa: raw.cgpa ?? 0,
-    tenth_percentage: raw.tenth_percentage ?? 0,
+    // A missing 10th is "not published by the CRM" — keep it empty, never 0.
+    tenth_percentage: raw.tenth_percentage ?? undefined,
     twelfth_percentage: raw.twelfth_percentage ?? undefined,
     diploma_percentage: raw.diploma_percentage ?? undefined,
     backlog_count: raw.backlog_count ?? 0,
@@ -358,6 +361,24 @@ export const adminService = {
   deleteInterestRegistration: async (id: string): Promise<void> => {
     const res = await apiClient.delete<unknown>(`/admin/interests/registrations/${id}`);
     throwIfError(res);
+  },
+
+  /** Nightly CRM → student sync: schedule + latest run (Super Admin). */
+  getCrmSyncStatus: async (): Promise<ApiCrmSyncStatus> => {
+    const res = await apiClient.get<ApiCrmSyncStatus>('/admin/crm-sync');
+    return throwIfError(res);
+  },
+
+  /** Start a CRM sync now; it runs in the background (409 when one is already running). */
+  runCrmSync: async (): Promise<ApiCrmSyncRun> => {
+    const res = await apiClient.post<ApiCrmSyncRun>('/admin/crm-sync/run', {});
+    return throwIfError(res, 202); // 202 Accepted: the run continues in the background
+  },
+
+  /** Turn the nightly CRM sync on/off. Returns the updated schedule. */
+  updateCrmSyncSettings: async (enabled: boolean): Promise<ApiCrmSyncStatus['schedule']> => {
+    const res = await apiClient.put<ApiCrmSyncStatus['schedule']>('/admin/crm-sync/settings', { enabled });
+    return throwIfError(res);
   },
 };
 

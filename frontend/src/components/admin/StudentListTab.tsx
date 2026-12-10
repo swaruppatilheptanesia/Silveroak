@@ -44,7 +44,7 @@ import { PostingTypeBadge } from '@/components/ui/status-badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { isProfileIncomplete, calculateEligibility, MIN_PROFILE_COMPLETION } from '@/lib/validations';
 import { VERIFICATION_STATUS_CONFIG } from '@/lib/constants';
-import { formatCGPA, formatLPA, toDateParam } from '@/lib/formatters';
+import { formatCGPA, formatDiplomaScore, formatLPA, formatMarkPercent, higherQualifications, markExportValue, toDateParam } from '@/lib/formatters';
 import { resolveBackendAssetUrl } from '@/lib/studentModule';
 import { useAdminStudents } from '@/hooks/use-admin-api';
 import { usePostingTypeOptions } from '@/hooks/use-posting-type-options';
@@ -304,9 +304,15 @@ function PortfolioAndNoDuesContent({ student }: { student: ApiAdminStudent }) {
   );
 }
 
+/** Board + passing year under a 10th / 12th / diploma mark (CRM). Renders nothing when neither is known. */
+function MarkSource({ board, year }: { board?: string | null; year?: number | null }) {
+  const text = [board, year].filter((part) => part != null && part !== '').join(' · ');
+  return text ? <p className="text-xs text-muted-foreground">{text}</p> : null;
+}
+
 const EXPORT_HEADERS = [
   'Name', 'Mobile No', 'Gender', 'Email', 'Enrollment No', 'Institute', 'Course', 'Branch', 'Semester',
-  'CPI', '12th %', '10th %', 'Backlogs', 'Academic Year', 'Projects', 'Internships', 'Status', 'Resume Link',
+  'CPI', '12th %', 'Diploma', '10th %', 'Backlogs', 'Academic Year', 'Projects', 'Internships', 'Status', 'Resume Link',
 ];
 
 function studentExportRow(student: ApiAdminStudent): SpreadsheetCellValue[] {
@@ -322,8 +328,9 @@ function studentExportRow(student: ApiAdminStudent): SpreadsheetCellValue[] {
     student.branch ?? '',
     student.current_semester ?? '',
     formatCGPA(student.academicProfile.cgpa, ''),
-    student.academicProfile.twelfth_percentage ?? '',
-    student.academicProfile.tenth_percentage ?? '',
+    markExportValue(student.academicProfile.twelfth_percentage),
+    markExportValue(student.academicProfile.diploma_percentage),
+    markExportValue(student.academicProfile.tenth_percentage),
     student.academicProfile.backlog_count ?? 0,
     student.batch_year ?? '',
     student.projects.length,
@@ -812,21 +819,31 @@ export default function StudentListTab() {
                     <p className="text-lg font-medium">{formatCGPA(selectedStudent.academicProfile.cgpa)}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">10th %</p>
-                    <p className="font-medium">
-                      {selectedStudent.academicProfile.tenth_percentage
-                        ? `${selectedStudent.academicProfile.tenth_percentage}%`
-                        : 'Not set'}
-                    </p>
+                    <p className="text-sm text-muted-foreground">10th</p>
+                    <p className="font-medium">{formatMarkPercent(selectedStudent.academicProfile.tenth_percentage)}</p>
+                    <MarkSource board={selectedStudent.board10} year={selectedStudent.passing_year10} />
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">12th %</p>
-                    <p className="font-medium">
-                      {selectedStudent.academicProfile.twelfth_percentage
-                        ? `${selectedStudent.academicProfile.twelfth_percentage}%`
-                        : 'Not set'}
-                    </p>
-                  </div>
+                  {selectedStudent.academicProfile.diploma_percentage != null &&
+                  selectedStudent.academicProfile.twelfth_percentage == null ? (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Diploma</p>
+                      <p className="font-medium">{formatDiplomaScore(selectedStudent.academicProfile.diploma_percentage)}</p>
+                      <MarkSource board={selectedStudent.board12_or_diploma} year={selectedStudent.passing_year12_or_diploma} />
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-sm text-muted-foreground">12th</p>
+                      <p className="font-medium">{formatMarkPercent(selectedStudent.academicProfile.twelfth_percentage)}</p>
+                      <MarkSource board={selectedStudent.board12_or_diploma} year={selectedStudent.passing_year12_or_diploma} />
+                    </div>
+                  )}
+                  {higherQualifications(selectedStudent).map((item) => (
+                    <div key={item.label}>
+                      <p className="text-sm text-muted-foreground">{item.label}</p>
+                      <p className="font-medium">{item.score}</p>
+                      <MarkSource board={item.board} year={item.year} />
+                    </div>
+                  ))}
                   <div>
                     <p className="text-sm text-muted-foreground">Backlogs</p>
                     <p className="font-medium">{selectedStudent.academicProfile.backlog_count}</p>

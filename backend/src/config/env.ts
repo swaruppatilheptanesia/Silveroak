@@ -56,6 +56,18 @@ export const env = {
     process.env.CRM_EMPLOYEE_DETAIL_URL ||
     'http://115.244.149.106:44326/api/CRMAPIStudent/GetEmployeeDetail',
   crmApiKey: process.env.CRM_API_KEY || 'slkdjfiok;dfposdjfpkjoidshd -123',
+  // Nightly CRM → student sync (modules/crm-sync). On by default only in production — local/dev backends point
+  // at the staging CRM, whose placeholder data must not be written every night. CRM_SYNC_TIME is HH:mm in IST.
+  crmSyncEnabled: process.env.CRM_SYNC_ENABLED
+    ? process.env.CRM_SYNC_ENABLED === 'true'
+    : (process.env.NODE_ENV || 'development') === 'production',
+  crmSyncTime: process.env.CRM_SYNC_TIME || '02:00',
+  // Who may switch the nightly CRM sync on/off (Super Admin → CRM Sync). Comma-separated emails; must also be
+  // Super Admins. Other Super Admins still see the status and can use Run now.
+  crmSyncToggleEmails: (process.env.CRM_SYNC_TOGGLE_EMAILS || 'krishnasalvi.web@silveroakuni.ac.in')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
   // ZeptoMail transactional email (signup OTP delivery). The token is the full `Zoho-enczapikey …`
   // header value and is a SECRET — set MAIL_ZEPTO_TOKEN in .env only. Empty by default (no real send).
   mailZeptoUrl: process.env.MAIL_ZEPTO_URL || 'https://api.zeptomail.in/v1.1/email',

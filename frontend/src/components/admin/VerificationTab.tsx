@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { formatCGPA, formatDate } from '@/lib/formatters';
+import { formatCGPA, formatDate, formatMarkPercent, secondaryMark } from '@/lib/formatters';
 import { formatPostingTypeLabel } from '@/lib/postingModule';
 import {
   useAdminStudents,
@@ -412,9 +412,11 @@ export default function VerificationTab() {
                       <span>•</span>
                       <span>CGPA: {formatCGPA(student.academicProfile.cgpa)}</span>
                       <span>•</span>
-                      <span>10th: {student.academicProfile.tenth_percentage || 0}%</span>
+                      <span>10th: {formatMarkPercent(student.academicProfile.tenth_percentage)}</span>
                       <span>•</span>
-                      <span>12th: {student.academicProfile.twelfth_percentage || 0}%</span>
+                      <span>
+                        {secondaryMark(student.academicProfile).label}: {secondaryMark(student.academicProfile).display}
+                      </span>
                       <span>•</span>
                       <span>Backlogs: {student.academicProfile.backlog_count}</span>
                     </div>
@@ -511,12 +513,12 @@ export default function VerificationTab() {
                     <p className="text-xs text-muted-foreground">CGPA</p>
                   </div>
                   <div className="rounded-lg bg-muted/30 p-3 text-center">
-                    <p className="text-2xl font-bold">{selectedStudent.academicProfile.tenth_percentage || 0}%</p>
+                    <p className="text-2xl font-bold">{formatMarkPercent(selectedStudent.academicProfile.tenth_percentage)}</p>
                     <p className="text-xs text-muted-foreground">10th</p>
                   </div>
                   <div className="rounded-lg bg-muted/30 p-3 text-center">
-                    <p className="text-2xl font-bold">{selectedStudent.academicProfile.twelfth_percentage || 0}%</p>
-                    <p className="text-xs text-muted-foreground">12th</p>
+                    <p className="text-2xl font-bold">{secondaryMark(selectedStudent.academicProfile).display}</p>
+                    <p className="text-xs text-muted-foreground">{secondaryMark(selectedStudent.academicProfile).label}</p>
                   </div>
                   <div className="rounded-lg bg-muted/30 p-3 text-center">
                     <p className="text-2xl font-bold">{selectedStudent.academicProfile.backlog_count}</p>

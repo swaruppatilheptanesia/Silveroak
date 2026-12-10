@@ -13,6 +13,9 @@
  *   npx tsx scripts/backfill-student-cgpa-from-crm.ts               # dry-run: report what would change
  *   npx tsx scripts/backfill-student-cgpa-from-crm.ts --apply       # write students whose CGPA is 0 / missing
  *   npx tsx scripts/backfill-student-cgpa-from-crm.ts --apply --all # refresh every student (e.g. new results)
+ *
+ * ℹ The nightly CRM sync (modules/crm-sync, Super Admin → CRM Sync) now refreshes these fields automatically; this
+ * script stays as a manual, dry-run-capable tool.
  */
 
 import 'dotenv/config';

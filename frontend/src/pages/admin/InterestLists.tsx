@@ -19,7 +19,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Users, Search, Download, Mail, Phone, CheckCircle2, XCircle, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatCGPA, formatDate, formatDateTime, toDateParam } from '@/lib/formatters';
+import { formatCGPA, formatDate, formatDateTime, markExportValue, toDateParam } from '@/lib/formatters';
 import { downloadCsvTable } from '@/lib/spreadsheetExport';
 import { ConfirmActionDialog } from '@/components/shared/ConfirmActionDialog';
 import AdminListScopeFilters, { type DateRangeValue } from '@/components/admin/AdminListScopeFilters';
@@ -193,7 +193,7 @@ export default function InterestLists() {
   const handleExport = () => {
     const headers = [
       'Name', 'Enrollment No', 'Roll No', 'Institute', 'Course', 'Branch', 'Program',
-      'Semester', 'Batch', 'CGPA', '10th %', '12th %', 'Backlogs', 'Category', 'Gender',
+      'Semester', 'Batch', 'CGPA', '10th %', '12th %', 'Diploma', 'Backlogs', 'Category', 'Gender',
       'Email', 'Mobile', 'Interest Type', 'Registered On', 'Profile %',
     ];
     const rows = filteredStudents.map((student) => {
@@ -209,8 +209,9 @@ export default function InterestLists() {
         semesterFor(student) || '',
         student.batch_year || '',
         formatCGPA(student.academicProfile.cgpa, ''),
-        student.academicProfile.tenth_percentage ?? '',
-        student.academicProfile.twelfth_percentage ?? '',
+        markExportValue(student.academicProfile.tenth_percentage),
+        markExportValue(student.academicProfile.twelfth_percentage),
+        markExportValue(student.academicProfile.diploma_percentage),
         student.academicProfile.backlog_count ?? '',
         student.category || '',
         student.gender || '',
