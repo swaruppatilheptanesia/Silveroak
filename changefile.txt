@@ -5701,3 +5701,23 @@ backend/src/modules/crm-sync/crm-sync.service.ts
 backend/src/modules/crm-sync/crm-sync.controller.ts
 frontend/src/types/admin.ts
 frontend/src/components/superadmin/CrmSyncTab.tsx
+
+# Enhancement: PlaceReady Employability Report demo data (local DB only) — seeds 32 students, 2 graded drives
+# (TechCorp / InnovateSoft) with skill-tagged papers + graded answers, scored AI HR interviews, GD scores, practice
+# tests, a reviewed mock interview, video views and back-dated readiness history, so the individual card/PDF,
+# Student History and the cohort (group) report/PDF all show realistic data. Idempotent; fixed ids + @rptdemo.local
+# emails; `--remove --apply` deletes everything it created. No app code / schema change, no migration.
+#   cd placeready/backend && npx tsx prisma/report-demo-seed.ts [--apply | --remove --apply]
+placeready/backend/prisma/report-demo-seed.ts
+
+# Enhancement: Client UAT seed for PlaceReady staging + the linked SOU portal data, with a client credential list.
+#   Local-only, gitignored folder uat-seed/ (copied to the staging servers by hand): sou-uat-seed.ts (34 students
+#   with photos + PDF resumes, staff + recruiter logins, 3 companies/postings/applications/campus-drive events),
+#   placeready-uat-seed.ts (same students by SOU id, banks, 3 drives linked to the SOU events with cohort history,
+#   grading/GD/eligibility queues, practice, mocks, videos, nudges, readiness history), lib.ts, README.md (run
+#   order) and PlaceReady-UAT-credentials.md. Shared password Password@123. Additive + idempotent (fixed ids,
+#   @uat.silveroakuni.ac.in / uat.*@silveroakuni.ac.in emails); `--remove --apply` deletes only UAT data.
+#   No app code / schema change, no migration.
+#   cd backend && npx tsx ../uat-seed/sou-uat-seed.ts --apply        (first)
+#   cd placeready/backend && npx tsx ../../uat-seed/placeready-uat-seed.ts --apply
+.gitignore

@@ -69,3 +69,6 @@ placeready/
 
 *.xlsx
 
+
+# ── Client UAT seed scripts + credential list (local only, copied to staging by hand) ──
+uat-seed/
