@@ -137,11 +137,6 @@ export default function CrmSyncTab() {
                 ) : (
                   <p className="text-muted-foreground">Off · CRM data is only refreshed when someone presses Run now.</p>
                 )}
-                {schedule && !schedule.can_toggle ? (
-                  <p className="text-xs text-muted-foreground">
-                    Only the designated administrator can turn the nightly sync on or off.
-                  </p>
-                ) : null}
                 {schedule?.source === 'setting' && schedule.updated_by_name ? (
                   <p className="text-xs text-muted-foreground">
                     Turned {schedule.enabled ? 'on' : 'off'} by {schedule.updated_by_name}
@@ -150,7 +145,7 @@ export default function CrmSyncTab() {
                 ) : null}
               </div>
             </div>
-            {schedule?.can_toggle ? (
+            {schedule ? (
               <Switch
                 checked={schedule.enabled}
                 onCheckedChange={handleToggle}

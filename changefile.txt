@@ -5721,3 +5721,40 @@ placeready/backend/prisma/report-demo-seed.ts
 #   cd backend && npx tsx ../uat-seed/sou-uat-seed.ts --apply        (first)
 #   cd placeready/backend && npx tsx ../../uat-seed/placeready-uat-seed.ts --apply
 .gitignore
+
+# Enhancement: PlaceReady backend .env.example now lists every variable the code reads — added the optional
+#   PR_MEDIA_DIR (mock-interview video storage), PUPPETEER_EXECUTABLE_PATH (Chrome for PDF reports) and the
+#   dev-seed-only PR_SEED_TENANT_ID / PR_SEED_STUDENT_ID (all commented, defaults unchanged). Frontend + agent
+#   examples were already complete. No code change, no migration.
+placeready/backend/.env.example
+
+# Enhancement: PlaceReady client deployment guide — new placeready/SETUP.md (deploy from the public GitHub repo with
+#   PM2 + nginx + certbot: backend, web console, Flutter student web app at /app, AI agent, onlinecompiler.io code
+#   runner, SOU service account + webhook, Android build, verify/update/troubleshooting). Seed fix for production
+#   installs: `npm run db:seed` now sets each standard test type's `evaluation` (Group Discussion was saved as
+#   auto-graded, AI types as auto) and skips the demo drives/assessments when NODE_ENV=production unless
+#   PR_SEED_DEMO=true. No migration.
+placeready/SETUP.md
+placeready/backend/prisma/seed.ts
+placeready/backend/.env.example
+
+# Bugfix: PlaceReady backend/.env.example brought up to date — PORT 4000 → 4100 (every other example, the frontend,
+#   agent, mobile and PR_STUDENT_WEB_URL already assumed 4100), CORS_ORIGIN adds the Flutter web dev origin :5800,
+#   the code runner defaults to onlinecompiler with an empty URL (Piston stays documented as the alternative), and
+#   the dev-only PR_DEMO_TENANT_SLUG (report-demo-seed.ts) is listed. SETUP.md's code-runner rows updated to match.
+#   Agent and frontend examples were already complete. No code change.
+placeready/backend/.env.example
+placeready/SETUP.md
+
+# Enhancement: every Super Admin can now switch the nightly CRM sync on/off (Super Admin → CRM Sync). The email
+#   allowlist from 106be90 is removed — CRM_SYNC_TOGGLE_EMAILS env var, canToggleCrmSync(), the
+#   CRM_SYNC_TOGGLE_NOT_ALLOWED 403 and the `can_toggle` status field. Access stays route-gated to super_admin; the
+#   "Turned on/off by <name>" line still shows who changed it. A leftover CRM_SYNC_TOGGLE_EMAILS in a server .env is
+#   ignored. No migration.
+backend/src/modules/crm-sync/crm-sync.service.ts
+backend/src/modules/crm-sync/crm-sync.controller.ts
+backend/src/config/env.ts
+backend/.env.example
+frontend/src/types/admin.ts
+frontend/src/components/superadmin/CrmSyncTab.tsx
+CLAUDE.md
