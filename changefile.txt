@@ -5758,3 +5758,16 @@ backend/.env.example
 frontend/src/types/admin.ts
 frontend/src/components/superadmin/CrmSyncTab.tsx
 CLAUDE.md
+
+# Bugfix: backend now type-checks on BOTH Zod 3 (our locked 3.25.76) and Zod 4 — the client's server had installed
+#   Zod 4, the build failed, the old dist/ kept running and the new CRM Sync endpoint returned 404. Three Zod-4-only
+#   breakages fixed with syntax valid on both: ZodError `.errors` → `.issues`; `z.record(z.any())` →
+#   `z.record(z.string(), z.any())`; policy_read/rules_accepted `z.literal(true, { errorMap })` →
+#   `z.custom<true>((v) => v === true, { message })` (same messages on both versions — `{ message }` on z.literal is
+#   ignored by Zod 3, and `{ error }` is Zod-4-only). README Deploy now insists on `npm ci` + a clean build before
+#   restart. No migration.
+backend/src/middleware/error-handler.ts
+backend/src/modules/circulars/circular.schema.ts
+backend/src/modules/students/student.schema.ts
+README.md
+CLAUDE.md

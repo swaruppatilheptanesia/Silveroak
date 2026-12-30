@@ -119,11 +119,18 @@ Deploy **backend first** (with migrations), then the frontend, then hard-refresh
 
 ```bash
 # Backend
-cd backend && npm ci && npx prisma migrate deploy && npm run build   # then start the service
+cd backend && npm ci && npx prisma migrate deploy && npx prisma generate && npm run build
+# then restart the service, e.g. pm2 restart <name>
 
 # Frontend
 cd frontend && npm ci && npm run build   # publish dist/
 ```
+
+- **Always `npm ci`, never `npm install` / `npm update` / `npm install <pkg>@latest`.** `npm ci` installs
+  exactly the versions in `package-lock.json` (e.g. Zod 3) — the versions the code is tested with.
+- **Check `npm run build` finishes with no errors before restarting.** A failed build leaves the old
+  `dist/` in place, so the restart keeps running the old code — new endpoints then return
+  404 "The requested endpoint does not exist" even though the new frontend shows the feature.
 
 See the dated `RELEASE_NOTES_*.md` at the repo root for per-release migration and deploy
 notes.

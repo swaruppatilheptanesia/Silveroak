@@ -18,7 +18,7 @@ export const generateCircularSchema = z.object({
   company_name: z.string().min(1).max(300),
   role_name: z.string().min(1).max(200),
   type: z.string().max(30),
-  field_values: z.record(z.any()).default({}),
+  field_values: z.record(z.string(), z.any()).default({}),
 });
 
 export const queryTemplatesSchema = paginationSchema.merge(sortSchema).extend({

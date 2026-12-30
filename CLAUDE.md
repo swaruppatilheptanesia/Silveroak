@@ -2317,6 +2317,14 @@ flag the conflict before changing code.
   Any Super Admin can flip it (route-gated `requireRole('super_admin')`). The 2026-12-09 email allowlist
   (`CRM_SYNC_TOGGLE_EMAILS` / `canToggleCrmSync` / `can_toggle`) was removed 2026-12-29 — don't reintroduce it.
   [[working-preferences]]
+- **Backend must type-check on BOTH Zod 3 and Zod 4.** (Added 2026-12-30, NO migration.) We lock Zod `3.25.76`, but
+  a client server installed Zod 4 (`npm install` / upgrade instead of `npm ci`), the build failed, the old `dist/`
+  kept running and new routes 404'd. Use syntax valid on both: `ZodError.issues` (not `.errors`), two-argument
+  `z.record(z.string(), …)`, and for a custom message on "must be true" use
+  `z.custom<true>((v) => v === true, { message })` — **not** `z.literal(true, { errorMap })` (Zod-4 type error),
+  `{ error }` (Zod-4-only) or `{ message }` (silently ignored by Zod 3 on literals). To test: copy `backend/` (no
+  node_modules) to a scratch dir, `npm ci`, `npm install zod@4`, `npx prisma generate`, `npx tsc --noEmit`.
+  Deploys must use `npm ci` (README → Deploy).
 - File size watch: this `CLAUDE.md` is **~840 lines — WELL past the ~300 split threshold** (Set Instruction 7).
   Next substantial addition: promote domain conventions into `TPOADMIN.md` / `FACULTY.md` / `STUDENT.md` /
   `RECRUITER.md` and keep `CLAUDE.md` as the index. The `[[name]]` links point at memory files under

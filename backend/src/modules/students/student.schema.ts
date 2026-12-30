@@ -129,8 +129,8 @@ export const createEmploymentSchema = z.object({
 // consent columns — only the policy_accepted boolean gates anything.
 export const policyAcceptanceSchema = z.object({
   policy_id: z.string().uuid().optional(),
-  policy_read: z.literal(true, { errorMap: () => ({ message: 'Policy must be read' }) }),
-  rules_accepted: z.literal(true, { errorMap: () => ({ message: 'Rules must be accepted' }) }),
+  policy_read: z.custom<true>((v) => v === true, { message: 'Policy must be read' }),
+  rules_accepted: z.custom<true>((v) => v === true, { message: 'Rules must be accepted' }),
   profile_sharing_consent: z.boolean().optional(),
   resume_sharing_consent: z.boolean().optional(),
   data_storage_consent: z.boolean().optional(),
